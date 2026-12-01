@@ -652,10 +652,15 @@ test('Sidebar2 switches workspaces, preserves folder actions and keeps only one 
     let select = sidebar.querySelector<HTMLButtonElement>('[aria-label="Không gian tài liệu"]')!;
     await click(select);
     assert.deepEqual(Array.from(sidebar.querySelectorAll('[role="option"]')).map(option => option.getAttribute('data-space')), ['personal', 'company']);
+    for (const option of sidebar.querySelectorAll('[role="option"]')) {
+      assert(option.querySelector('svg')?.classList.contains('text-[var(--ui-muted)]'));
+    }
     assert.equal(sidebar.querySelector('[role="option"][aria-selected="true"]')?.getAttribute('data-space'), 'personal');
     await act(async () => sidebar.querySelector('[role="listbox"]')!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     assert.equal(sidebar.querySelector('[role="listbox"]'), null);
     assert.equal(select.dataset.space, 'personal');
+    assert(select.classList.contains('[--ui-surface:var(--ui-sidebar)]'));
+    assert(select.querySelector('svg')?.classList.contains('text-[var(--ui-muted)]'));
     const headerRow = select.parentElement!.parentElement!;
     const headerContainer = headerRow.parentElement!;
     assert.equal(sidebar.style.width, '320px');
@@ -673,6 +678,7 @@ test('Sidebar2 switches workspaces, preserves folder actions and keeps only one 
     const folderButton = sidebar.querySelector<HTMLButtonElement>('button[title="Tạo thư mục"]')!;
     assert.equal(createButton.textContent?.trim(), 'Tạo tài liệu');
     assert.equal(folderButton.textContent?.trim(), 'Tạo thư mục');
+    assert.equal(createButton.className, folderButton.className);
     for (const control of [createButton, folderButton]) {
       const label = control.querySelector('span')!;
       assert(label.classList.contains('whitespace-nowrap'));

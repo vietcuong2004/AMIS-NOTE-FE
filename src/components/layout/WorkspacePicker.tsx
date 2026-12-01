@@ -32,9 +32,9 @@ export function WorkspacePicker({ space, iconOnly, onChange }: { space: SpaceTyp
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true); }
         if (event.key === 'Escape') close();
       }}
-      className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-full ${iconOnly ? 'justify-center px-1.5' : 'pl-1.5 pr-2.5 gap-2'}`}>
+      className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-full [--ui-surface:var(--ui-sidebar)] ${iconOnly ? 'justify-center px-1.5' : 'pl-1.5 pr-2.5 gap-2'}`}>
       <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--ui-hover)]">
-        <current.Icon className={`h-4 w-4 ${space === 'personal' ? 'text-amber-500' : 'text-slate-500'}`} />
+        <current.Icon className="h-4 w-4 text-[var(--ui-muted)]" />
       </span>
       {!iconOnly && <><span className="min-w-0 flex-1 truncate text-left">{current.label}</span><ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--ui-muted)]" /></>}
     </button>
@@ -52,7 +52,7 @@ export function WorkspacePicker({ space, iconOnly, onChange }: { space: SpaceTyp
       {spaces.map(({ value, label, description, Icon }) => <button key={value} type="button" role="option" aria-selected={value === space} data-space={value}
         onClick={() => { close(); onChange(value); }}
         className={`flex w-full items-center gap-3 px-3 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ui-accent)] ${value === space ? 'bg-[var(--ui-hover)]' : 'hover:bg-[var(--ui-hover)]'}`}>
-        <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${value === 'personal' ? 'text-amber-500' : 'text-slate-500'}`} />
+        <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--ui-muted)]" />
         <span className="min-w-0 flex-1"><span className="block truncate text-sm text-[var(--ui-text)]">{label}</span><span className="mt-0.5 block truncate text-[11px] text-[var(--ui-tertiary)]">{description}</span></span>
         {value === space && <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-500" />}
       </button>)}

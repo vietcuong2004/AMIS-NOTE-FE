@@ -651,10 +651,10 @@ export const Sidebar2: React.FC<SidebarProps> = ({
                 }}
                 onMouseEnter={() => setShowCreateTooltip(true)}
                 onMouseLeave={() => setShowCreateTooltip(false)}
-                className={`w-full flex items-center justify-center gap-1.5 rounded-xl theme-primary bg-[var(--ui-primary)] text-white hover:bg-[var(--ui-primary-hover)] font-semibold text-[13px] transition-colors shadow-xs ios-interactive cursor-pointer h-9 ${isNarrowHeader ? 'px-0' : 'px-2'}`}
+                className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-full ${isNarrowHeader ? 'px-0' : 'px-2'}`}
                 title="Tạo tài liệu" aria-keyshortcuts="Control+Alt+N"
               >
-                <SquarePen className="w-4 h-4 stroke-[2] shrink-0" />
+                <SquarePen className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75] shrink-0" />
                 <span className={isNarrowHeader ? "sr-only" : "whitespace-nowrap"}>Tạo tài liệu</span>
               </button>
 

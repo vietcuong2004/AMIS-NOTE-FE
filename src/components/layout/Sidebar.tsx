@@ -1,3 +1,4 @@
+import { SIDEBAR_HEADER_BUTTON_CLASS } from './sidebarStyles';
 import { memoryStorage } from '../../utils/memoryStorage';
 import { RenameDialog } from '../modals/RenameDialog';
 import { DocumentLinkShare } from '../modals/DocumentLinkShare';
@@ -666,12 +667,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }}
                 onMouseEnter={() => setShowCreateTooltip(true)}
                 onMouseLeave={() => setShowCreateTooltip(false)}
-                className={`w-full flex items-center justify-center gap-1 rounded-xl theme-primary bg-[var(--ui-primary)] text-white hover:bg-[var(--ui-primary-hover)] font-semibold text-[13px] transition-colors shadow-xs ios-interactive cursor-pointer h-9 ${
+                className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-full ios-interactive ${
                   isNarrowHeader ? 'px-0' : 'py-2 px-1.5'
                 }`}
                 title="Tạo tài liệu" aria-keyshortcuts="Control+Alt+N"
               >
-                <SquarePen className="w-4 h-4 stroke-[2] shrink-0" />
+                <SquarePen className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75] shrink-0" />
                 <span className={isNarrowHeader ? "sr-only" : "whitespace-nowrap"}>Tạo tài liệu</span>
               </button>
 
@@ -691,7 +692,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => onCreateFolder(spaceTab)}
                 onMouseEnter={() => setShowFolderTooltip(true)}
                 onMouseLeave={() => setShowFolderTooltip(false)}
-                className={`w-full flex items-center justify-center gap-1 rounded-xl bg-[var(--ui-surface)] border border-[var(--ui-border)] hover:bg-[var(--ui-hover)] text-[var(--ui-text)] font-semibold text-[13px] transition-colors ios-interactive cursor-pointer h-9 ${
+                className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-full ios-interactive ${
                   isNarrowHeader ? 'px-0' : 'py-2 px-1.5'
                 }`}
                 title="Tạo thư mục" aria-keyshortcuts="Control+Alt+F"
