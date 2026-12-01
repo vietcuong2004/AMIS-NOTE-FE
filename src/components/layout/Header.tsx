@@ -85,7 +85,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <div
       ref={headerRef}
-      className="main-header no-print h-12 bg-[#1F59B6] text-white px-4 flex items-center justify-between shrink-0 z-40 select-none shadow-xs border-b border-[#1A4EA3] relative"
+      className="main-header no-print h-12 px-4 flex items-center justify-between shrink-0 z-40 select-none shadow-xs border-b relative"
     >
       {/* 1. Logo & App Launcher */}
       <div id="logo" className="left flex items-center gap-3">
@@ -93,11 +93,11 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="relative">
           <div
             id="AMIS_Launcher"
-            className="box-app-menu w-8 h-8 rounded-md flex items-center justify-center hover:bg-[var(--ui-surface)]/15 cursor-pointer transition-colors"
+            className="box-app-menu w-8 h-8 rounded-md flex items-center justify-center hover:bg-[var(--ui-header-hover)] cursor-pointer transition-colors"
             title="Danh sách ứng dụng AMIS"
             onClick={() => setActiveDropdown(activeDropdown === 'launcher' ? null : 'launcher')}
           >
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" className="text-white">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
               <circle cx="3" cy="3" r="1.75" />
               <circle cx="9" cy="3" r="1.75" />
               <circle cx="15" cy="3" r="1.75" />
@@ -204,7 +204,7 @@ export const Header: React.FC<HeaderProps> = ({
             onNavigateHome?.();
           }}
         >
-          <div className="main-logo w-7 h-7 rounded-lg bg-[var(--ui-surface)]/20 border border-white/25 flex items-center justify-center text-white shadow-2xs group-hover:bg-[var(--ui-surface)]/25 transition-colors">
+          <div className="main-logo w-7 h-7 rounded-lg flex items-center justify-center shadow-2xs group-hover:brightness-95 transition-colors">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
               <polyline points="14 2 14 8 20 8" />
@@ -213,7 +213,7 @@ export const Header: React.FC<HeaderProps> = ({
               <polyline points="10 9 9 9 8 9" />
             </svg>
           </div>
-          <div className="title-logo font-bold text-[15px] tracking-wide text-white uppercase font-sans">
+          <div className="title-logo font-bold text-[15px] tracking-wide uppercase font-sans">
             GHI CHÉP
           </div>
         </a>
@@ -232,7 +232,6 @@ export const Header: React.FC<HeaderProps> = ({
             paddingLeft: '16px',
             fontWeight: 600,
             fontSize: '16px',
-            color: '#ffffff',
             borderLeft: '2px solid',
           }}
         ></div>
@@ -286,7 +285,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenChat}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-[var(--ui-surface)]/15 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--ui-header-ink)] hover:bg-[var(--ui-header-hover)] transition-colors cursor-pointer"
                 title="Tin nhắn"
               >
                 <MessageSquare className="w-4.5 h-4.5 stroke-[1.8]" />
@@ -316,7 +315,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveDropdown(activeDropdown === 'notification' ? null : 'notification')}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-[var(--ui-surface)]/15 transition-colors cursor-pointer relative"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--ui-header-ink)] hover:bg-[var(--ui-header-hover)] transition-colors cursor-pointer relative"
                 title="Thông báo"
               >
                 <Bell className="w-4.5 h-4.5 stroke-[1.8]" />
@@ -362,7 +361,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveDropdown(activeDropdown === 'help' ? null : 'help')}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-[var(--ui-surface)]/15 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--ui-header-ink)] hover:bg-[var(--ui-header-hover)] transition-colors cursor-pointer"
                 title="Trợ giúp"
               >
                 <HelpCircle className="w-4.5 h-4.5 stroke-[1.8]" />
@@ -439,7 +438,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveDropdown(activeDropdown === 'more' ? null : 'more')}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-[var(--ui-surface)]/15 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--ui-header-ink)] hover:bg-[var(--ui-header-hover)] transition-colors cursor-pointer"
                 title="Khác"
               >
                 <MoreVertical className="w-4.5 h-4.5 stroke-[1.8]" />
@@ -560,7 +559,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <button
                 type="button"
-                className="misa-menuaccount-avatar-trigger w-8 h-8 rounded-full overflow-hidden border border-white/40 hover:border-white shadow-xs cursor-pointer transition-colors"
+                className="misa-menuaccount-avatar-trigger w-8 h-8 rounded-full overflow-hidden border border-[var(--ui-header-search-border)] hover:border-[var(--ui-header-search-focus)] shadow-xs cursor-pointer transition-colors"
                 onClick={() => setActiveDropdown(activeDropdown === 'account' ? null : 'account')}
                 title="Tài khoản cá nhân"
                 aria-label="Tài khoản cá nhân"

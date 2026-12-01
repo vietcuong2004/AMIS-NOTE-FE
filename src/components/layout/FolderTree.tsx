@@ -91,7 +91,7 @@ function NewFolderName({
             onFinish();
           }
         }}
-        className="w-full min-w-0 px-1 py-0.5 rounded border border-[var(--ui-accent)] bg-[var(--ui-surface)] text-xs text-[var(--ui-text)] outline-none"
+        className="w-full min-w-0 px-1 py-0.5 rounded border border-[var(--ui-accent)] bg-[var(--ui-surface)] text-sm text-[var(--ui-text)] outline-none"
       />
       {error && <span role="alert" className="block text-[10px] text-red-600">{error}</span>}
     </span>
@@ -267,7 +267,7 @@ export function FolderTree(props: Props) {
                       role="button"
                       title={props.showNameTooltips ? folder.name : undefined}
                       tabIndex={0}
-                      className="truncate font-medium text-xs text-left cursor-grab active:cursor-grabbing select-none flex-1 min-w-0 hover:text-[var(--ui-primary)]"
+                      className="truncate font-medium text-sm text-left cursor-grab active:cursor-grabbing select-none flex-1 min-w-0 hover:text-[var(--ui-primary)]"
                       aria-current={props.view.type === 'folder' && props.view.folderId === folder.id ? 'page' : undefined}
                       onClick={(event) => {
                         event.stopPropagation();

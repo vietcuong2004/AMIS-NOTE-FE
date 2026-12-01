@@ -673,18 +673,28 @@ test('Sidebar2 switches workspaces, preserves folder actions and keeps only one 
     const folderButton = sidebar.querySelector<HTMLButtonElement>('button[title="Tạo thư mục"]')!;
     assert.equal(createButton.textContent?.trim(), 'Tạo tài liệu');
     assert.equal(folderButton.textContent?.trim(), 'Tạo thư mục');
+    for (const control of [createButton, folderButton]) {
+      const label = control.querySelector('span')!;
+      assert(label.classList.contains('whitespace-nowrap'));
+      assert(!label.classList.contains('truncate'));
+      assert(control.parentElement?.classList.contains('min-w-max'));
+    }
+    assert(select.classList.contains('text-[13px]'));
+    assert(createButton.classList.contains('text-[13px]'));
+    assert(folderButton.classList.contains('text-[13px]'));
     assert.equal(sidebar.querySelector('button[title="Hỏi AI"]'), null);
     assert.equal(headerRow.children[0], select.parentElement);
     const actionRow = createButton.parentElement!.parentElement!;
     assert.notEqual(actionRow, headerRow);
     assert(actionRow.className.includes('mt-2'));
     assert(actionRow.className.includes('gap-1.5'));
+    assert(actionRow.classList.contains('flex-wrap'));
     assert(createButton.parentElement!.className.includes('flex-1'));
     assert(folderButton.parentElement!.className.includes('flex-1'));
     assert(createButton.className.includes('w-full'));
     assert(folderButton.className.includes('w-full'));
-    assert(createButton.className.includes('px-3'));
-    assert(folderButton.className.includes('px-3'));
+    assert(createButton.classList.contains('px-2'));
+    assert(folderButton.classList.contains('px-2'));
     assert.equal(actionRow.children[0], createButton.parentElement);
     assert.equal(actionRow.children[1], folderButton.parentElement);
     assert.equal(actionRow.lastElementChild?.getAttribute('title'), 'Thao tác nhanh khác');
@@ -3036,7 +3046,7 @@ test('appearance options support arrow keys, Escape and an invalid saved value',
   assert.equal(window.location.pathname, '/templates');
 });
 
-test('theme palettes preserve the default and apply distinct header/sidebar/button colors', async () => {
+test('theme palettes apply distinct header colors and scope the default gray palette to the sidebar', async () => {
   const style = document.createElement('style');
   style.textContent = readFileSync(new URL('./theme/themes.css', import.meta.url), 'utf8');
   document.head.append(style);
@@ -3044,22 +3054,35 @@ test('theme palettes preserve the default and apply distinct header/sidebar/butt
     await mount('/library/private');
     const token = (name: string, target: Element = document.documentElement) => window.getComputedStyle(target).getPropertyValue(name).trim();
     const palettes = [
-      ['default', '#1f59b6', '#fafafa', '#1d1d1f'],
-      ['blue-yellow', '#285ce6', '#eff5ff', '#1460ff'],
-      ['graphite-champagne', '#252a2e', '#252a2e', '#e5c581'],
+      ['default', '#ffffff', '#1d1d1f', '#ecebea', '#1d1d1f'],
+      ['blue-yellow', '#285ce6', '#ffffff', '#eff5ff', '#1460ff'],
+      ['graphite-champagne', '#252a2e', '#ffffff', '#252a2e', '#e5c581'],
     ];
     await click(document.querySelector('button[aria-label="Tài khoản cá nhân"]'));
     await click(button('Giao diện', document.getElementById('account-dropdown')!));
-    for (const [id, header, sidebar, primary] of palettes) {
+    for (const [id, header, headerInk, sidebar, primary] of palettes) {
       await click(document.getElementById(`theme-option-${id}`));
       assert.equal(token('--ui-header'), header);
-      assert.equal(token('--ui-sidebar'), sidebar);
+      assert.equal(token('--ui-header-ink'), headerInk);
+      const sidebarElement = document.querySelector('.app-sidebar')!;
+      assert.equal(token('--ui-sidebar', sidebarElement) || token('--ui-sidebar'), sidebar);
       assert.equal(token('--ui-primary'), primary);
     }
     const sidebar = document.querySelector('.app-sidebar')!;
     assert.equal(token('--ui-text', sidebar), '#f3f3ef');
     assert.equal(token('--ui-text'), '#22282d');
     await click(document.getElementById('theme-option-default'));
+    assert.equal(token('--ui-header-search'), '#eff1f5');
+    assert.equal(token('--ui-logo'), '#ffbb24');
+    const search = document.getElementById('top-search')!;
+    assert(search.classList.contains('text-[var(--ui-header-ink)]'));
+    assert(search.parentElement?.classList.contains('bg-[var(--ui-header-search)]'));
+    assert.equal(token('--ui-text', sidebar), '#5f5e59');
+    assert.equal(token('--ui-text-secondary', sidebar), '#5f5e59');
+    assert.equal(token('--ui-active-note', sidebar), '#d9d7d3');
+    assert.equal(token('--ui-active-note-text', sidebar), '#494846');
+    assert(sidebar.querySelector('[data-sidebar-document] span.truncate.text-sm'));
+    assert(sidebar.querySelector('[data-folder-id] span[role="button"].text-sm'));
     assert.equal(token('--ui-text'), '#1d1d1f');
     assert.equal(token('--ui-surface'), '#ffffff');
   } finally { style.remove(); }

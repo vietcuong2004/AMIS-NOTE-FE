@@ -536,7 +536,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <FileText className={`w-3.5 h-3.5 stroke-[1.75] shrink-0 ${isActive ? 'text-[var(--ui-active-note-text)]' : 'text-[var(--ui-text)]'}`} />
-          <span className="truncate text-xs">{doc.title || 'Không có tiêu đề'}</span>
+          <span className="truncate text-sm">{doc.title || 'Không có tiêu đề'}</span>
           {doc.isFavorite && (
             <Star className="w-2.5 h-2.5 fill-[#1D1D1F] text-[var(--ui-text)] shrink-0" />
           )}
@@ -644,7 +644,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="flex-1 overflow-y-auto flex flex-col">
         {/* Quick Actions Row: [«] [Tạo tài liệu] [Tạo thư mục] [•••] */}
         <div className="px-3 pt-3 pb-2 relative" ref={menuRef}>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* Collapse button « on the left of Tạo tài liệu */}
             <button
               type="button"
@@ -658,7 +658,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
 
             {/* Tạo tài liệu button */}
-            <div className="relative flex-1 min-w-0">
+            <div className={`relative flex-1 ${isNarrowHeader ? 'min-w-0' : 'min-w-max'}`}>
               <button
                 type="button"
                 onClick={() => {
@@ -666,13 +666,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }}
                 onMouseEnter={() => setShowCreateTooltip(true)}
                 onMouseLeave={() => setShowCreateTooltip(false)}
-                className={`w-full flex items-center justify-center gap-1 rounded-xl theme-primary bg-[var(--ui-primary)] text-white hover:bg-[var(--ui-primary-hover)] font-semibold text-xs transition-colors shadow-xs ios-interactive cursor-pointer h-9 ${
+                className={`w-full flex items-center justify-center gap-1 rounded-xl theme-primary bg-[var(--ui-primary)] text-white hover:bg-[var(--ui-primary-hover)] font-semibold text-[13px] transition-colors shadow-xs ios-interactive cursor-pointer h-9 ${
                   isNarrowHeader ? 'px-0' : 'py-2 px-1.5'
                 }`}
                 title="Tạo tài liệu" aria-keyshortcuts="Control+Alt+N"
               >
                 <SquarePen className="w-4 h-4 stroke-[2] shrink-0" />
-                <span className={isNarrowHeader ? "sr-only" : "truncate whitespace-nowrap"}>Tạo tài liệu</span>
+                <span className={isNarrowHeader ? "sr-only" : "whitespace-nowrap"}>Tạo tài liệu</span>
               </button>
 
               {/* Tooltip on hover when narrow */}
@@ -685,19 +685,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
 
             {/* Tạo thư mục button */}
-            <div className="relative flex-1 min-w-0">
+            <div className={`relative flex-1 ${isNarrowHeader ? 'min-w-0' : 'min-w-max'}`}>
               <button
                 type="button"
                 onClick={() => onCreateFolder(spaceTab)}
                 onMouseEnter={() => setShowFolderTooltip(true)}
                 onMouseLeave={() => setShowFolderTooltip(false)}
-                className={`w-full flex items-center justify-center gap-1 rounded-xl bg-[var(--ui-surface)] border border-[var(--ui-border)] hover:bg-[var(--ui-hover)] text-[var(--ui-text)] font-semibold text-xs transition-colors ios-interactive cursor-pointer h-9 ${
+                className={`w-full flex items-center justify-center gap-1 rounded-xl bg-[var(--ui-surface)] border border-[var(--ui-border)] hover:bg-[var(--ui-hover)] text-[var(--ui-text)] font-semibold text-[13px] transition-colors ios-interactive cursor-pointer h-9 ${
                   isNarrowHeader ? 'px-0' : 'py-2 px-1.5'
                 }`}
                 title="Tạo thư mục" aria-keyshortcuts="Control+Alt+F"
               >
                 <FolderPlus className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75] shrink-0" />
-                <span className={isNarrowHeader ? "sr-only" : "truncate whitespace-nowrap"}>Tạo thư mục</span>
+                <span className={isNarrowHeader ? "sr-only" : "whitespace-nowrap"}>Tạo thư mục</span>
               </button>
 
               {showFolderTooltip && (
@@ -728,7 +728,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {/* Floating Popover "Thao tác nhanh" */}
           {showQuickActionMenu && (
             <QuickActionMenu
-              positionClassName="right-3 top-12 max-w-[calc(100%_-_24px)]"
+              positionClassName="right-3 top-full max-w-[calc(100%_-_24px)]"
               onClose={closeQuickActions}
               onOpenMindMaps={() => onNavigate({ type: 'mind_maps', space: spaceTab })}
               onOpenExcelTemplates={() => onNavigate(excelTemplatesView(spaceTab, viewState, documents))}
@@ -763,7 +763,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   )}
                 </button>
                 <Star className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ui-text)] fill-[#1D1D1F] shrink-0" />
-                <span className="text-xs font-medium truncate">Yêu thích</span>
+                <span className="text-[13px] font-medium truncate">Yêu thích</span>
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 {favoriteDocs.length > 0 && (
@@ -846,7 +846,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }
             }}
             onDrop={(e) => handleDropOnRoot(e, 'personal')}
-            className={`flex items-center justify-between px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${
+            className={`flex items-center justify-between px-2.5 py-1 text-[13px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${
               dragOverRootSpace === 'personal' ? 'bg-[var(--ui-primary)]/15 text-[var(--ui-primary)] ring-1 ring-[var(--ui-primary)]' : ''
             }`}
           >
@@ -935,7 +935,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }
             }}
             onDrop={(e) => handleDropOnRoot(e, 'company')}
-            className={`flex items-center justify-between px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${
+            className={`flex items-center justify-between px-2.5 py-1 text-[13px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${
               dragOverRootSpace === 'company' ? 'bg-[var(--ui-primary)]/15 text-[var(--ui-primary)] ring-1 ring-[var(--ui-primary)]' : 'text-[var(--ui-tertiary)]'
             }`}
           >

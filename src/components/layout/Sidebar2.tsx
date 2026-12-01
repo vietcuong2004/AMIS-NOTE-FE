@@ -517,7 +517,7 @@ export const Sidebar2: React.FC<SidebarProps> = ({
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <FileText className={`w-3.5 h-3.5 stroke-[1.75] shrink-0 ${isActive ? 'text-[var(--ui-active-note-text)]' : 'text-[var(--ui-text)]'}`} />
-          <span className="truncate text-xs">{doc.title || 'Không có tiêu đề'}</span>
+          <span className="truncate text-sm">{doc.title || 'Không có tiêu đề'}</span>
           {doc.isFavorite && (
             <Star className="w-2.5 h-2.5 fill-[#1D1D1F] text-[var(--ui-text)] shrink-0" />
           )}
@@ -641,9 +641,9 @@ export const Sidebar2: React.FC<SidebarProps> = ({
               <ChevronsLeft className="w-4 h-4 stroke-[1.75]" />
             </button>
           </div>
-          <div className="mt-2 flex items-center gap-1.5">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {/* Tạo tài liệu button */}
-            <div className="relative flex-1 min-w-0">
+            <div className={`relative flex-1 ${isNarrowHeader ? 'min-w-0' : 'min-w-max'}`}>
               <button
                 type="button"
                 onClick={() => {
@@ -651,11 +651,11 @@ export const Sidebar2: React.FC<SidebarProps> = ({
                 }}
                 onMouseEnter={() => setShowCreateTooltip(true)}
                 onMouseLeave={() => setShowCreateTooltip(false)}
-                className={`w-full flex items-center justify-center gap-1.5 rounded-xl theme-primary bg-[var(--ui-primary)] text-white hover:bg-[var(--ui-primary-hover)] font-semibold text-xs transition-colors shadow-xs ios-interactive cursor-pointer h-9 ${isNarrowHeader ? 'px-0' : 'px-3'}`}
+                className={`w-full flex items-center justify-center gap-1.5 rounded-xl theme-primary bg-[var(--ui-primary)] text-white hover:bg-[var(--ui-primary-hover)] font-semibold text-[13px] transition-colors shadow-xs ios-interactive cursor-pointer h-9 ${isNarrowHeader ? 'px-0' : 'px-2'}`}
                 title="Tạo tài liệu" aria-keyshortcuts="Control+Alt+N"
               >
                 <SquarePen className="w-4 h-4 stroke-[2] shrink-0" />
-                <span className={isNarrowHeader ? "sr-only" : "truncate whitespace-nowrap"}>Tạo tài liệu</span>
+                <span className={isNarrowHeader ? "sr-only" : "whitespace-nowrap"}>Tạo tài liệu</span>
               </button>
 
               {/* Tooltip on hover when narrow */}
@@ -668,17 +668,17 @@ export const Sidebar2: React.FC<SidebarProps> = ({
             </div>
 
             {/* Tạo thư mục button */}
-            <div className="relative flex-1 min-w-0">
+            <div className={`relative flex-1 ${isNarrowHeader ? 'min-w-0' : 'min-w-max'}`}>
               <button
                 type="button"
                 onClick={() => onCreateFolder(spaceTab)}
                 onMouseEnter={() => setShowFolderTooltip(true)}
                 onMouseLeave={() => setShowFolderTooltip(false)}
-                className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-full ${isNarrowHeader ? 'px-0' : 'px-3'}`}
+                className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-full ${isNarrowHeader ? 'px-0' : 'px-2'}`}
                 title="Tạo thư mục" aria-keyshortcuts="Control+Alt+F"
               >
                 <FolderPlus className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75] shrink-0" />
-                <span className={isNarrowHeader ? "sr-only" : "truncate whitespace-nowrap"}>Tạo thư mục</span>
+                <span className={isNarrowHeader ? "sr-only" : "whitespace-nowrap"}>Tạo thư mục</span>
               </button>
 
               {showFolderTooltip && (
@@ -726,7 +726,7 @@ export const Sidebar2: React.FC<SidebarProps> = ({
         {spaceTab === 'personal' && <div className="px-2 pt-2 space-y-1">
           {/* Section: Yêu thích */}
           <div className="space-y-0.5">
-            <div className={`flex items-center justify-between px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${viewState.type === 'favorite' ? 'bg-[var(--ui-selected)] text-[var(--ui-text)]' : 'text-[var(--ui-tertiary)]'}`}>
+            <div className={`flex items-center justify-between px-2.5 py-1 text-[13px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${viewState.type === 'favorite' ? 'bg-[var(--ui-selected)] text-[var(--ui-text)]' : 'text-[var(--ui-tertiary)]'}`}>
               <button type="button" onClick={() => { setFavoriteExpanded(true); onNavigate({ type: 'favorite' }); }}
                 className="min-w-0 truncate text-left hover:text-[var(--ui-text)]" aria-current={viewState.type === 'favorite' ? 'page' : undefined}>YÊU THÍCH</button>
               <div className="flex shrink-0 items-center gap-0.5">
@@ -777,7 +777,7 @@ export const Sidebar2: React.FC<SidebarProps> = ({
               }
             }}
             onDrop={(e) => handleDropOnRoot(e, 'personal')}
-            className={`flex items-center justify-between px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${
+            className={`flex items-center justify-between px-2.5 py-1 text-[13px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${
               dragOverRootSpace === 'personal' ? 'bg-[var(--ui-primary)]/15 text-[var(--ui-primary)] ring-1 ring-[var(--ui-primary)]' : ''
             }`}
           >
@@ -866,7 +866,7 @@ export const Sidebar2: React.FC<SidebarProps> = ({
               }
             }}
             onDrop={(e) => handleDropOnRoot(e, 'company')}
-            className={`flex items-center justify-between px-2.5 py-1 text-[11px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${
+            className={`flex items-center justify-between px-2.5 py-1 text-[13px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${
               dragOverRootSpace === 'company' ? 'bg-[var(--ui-primary)]/15 text-[var(--ui-primary)] ring-1 ring-[var(--ui-primary)]' : 'text-[var(--ui-tertiary)]'
             }`}
           >

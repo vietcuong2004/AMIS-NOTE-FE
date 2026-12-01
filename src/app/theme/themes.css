@@ -19,14 +19,47 @@
   --ui-on-primary: #ffffff;
   --ui-accent: #0071e3;
   --ui-brand: #1f59b6;
-  --ui-header: #1f59b6;
-  --ui-header-border: #1a4ea3;
+  --ui-header: #ffffff;
+  --ui-header-border: #dfe3ea;
+  --ui-header-ink: #1d1d1f;
+  --ui-header-hover: #f0f2f5;
+  --ui-header-search: #eff1f5;
+  --ui-header-search-border: #dbe0e9;
+  --ui-header-search-focus: #6488bd;
+  --ui-header-search-placeholder: #515969;
   --ui-active-note: #e8f0fe;
   --ui-active-note-text: #1967d2;
   --ui-tab-track: #eeeeef;
   --ui-folder: #1d1d1f;
-  --ui-logo: rgba(255, 255, 255, 0.2);
+  --ui-logo: #ffbb24;
   --ui-logo-ink: #ffffff;
+}
+
+:root:is(:not([data-theme]), [data-theme="default"]) .app-sidebar {
+  --ui-sidebar: #ecebea;
+  --ui-surface: #ffffff;
+  --ui-subtle: #f4f3f3;
+  --ui-hover: #dfddd9;
+  --ui-selected: #d9d7d3;
+  --ui-hover-strong: #d5d3d0;
+  --ui-border: #d5d3d0;
+  --ui-border-strong: #c6c3bf;
+  --ui-text: #5f5e59;
+  --ui-text-secondary: #5f5e59;
+  --ui-muted: #6b6863;
+  --ui-tertiary: #696661;
+  --ui-active-note: #d9d7d3;
+  --ui-active-note-text: #494846;
+  --ui-tab-track: #dedcd9;
+}
+
+:root:is([data-theme="blue-yellow"], [data-theme="graphite-champagne"]) {
+  --ui-header-ink: #ffffff;
+  --ui-header-hover: rgb(255 255 255 / 15%);
+  --ui-header-search: rgb(255 255 255 / 15%);
+  --ui-header-search-border: rgb(255 255 255 / 25%);
+  --ui-header-search-focus: #ffffff;
+  --ui-header-search-placeholder: rgb(255 255 255 / 80%);
 }
 
 :root[data-theme="blue-yellow"] {
@@ -106,8 +139,8 @@
 
 .theme-primary { color: var(--ui-on-primary); }
 .theme-primary .text-white { color: inherit; }
-.main-header { background-color: var(--ui-header); border-color: var(--ui-header-border); }
-:root:not([data-theme="default"])[data-theme] .main-logo { background-color: var(--ui-logo); color: var(--ui-logo-ink); }
+.main-header { background-color: var(--ui-header); border-color: var(--ui-header-border); color: var(--ui-header-ink); }
+.main-logo { background-color: var(--ui-logo); color: var(--ui-logo-ink); }
 :root:not([data-theme="default"])[data-theme] .app-sidebar .lucide-folder { color: var(--ui-folder); fill: var(--ui-folder); }
 :root:not([data-theme="default"])[data-theme] .app-sidebar .lucide-star { color: var(--ui-folder); fill: var(--ui-folder); }
 .space-tab[aria-selected="true"] {

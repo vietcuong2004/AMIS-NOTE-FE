@@ -215,17 +215,17 @@ export function SpotlightSearchModal({
   }, [selected]);
 
   return <div ref={root} onKeyDown={keyboard} className="relative min-w-0">
-    <div className={`flex h-8 items-center gap-2 rounded-lg border bg-white/15 px-2.5 text-white ${isOpen ? 'border-white' : 'border-white/25'}`}>
+    <div className={`flex h-8 items-center gap-2 rounded-lg border bg-[var(--ui-header-search)] px-2.5 text-[var(--ui-header-ink)] ${isOpen ? 'border-[var(--ui-header-search-focus)]' : 'border-[var(--ui-header-search-border)]'}`}>
       <Search aria-hidden="true" className="size-4 shrink-0" />
       <input ref={inputRef} id="top-search" type="text" role="combobox" aria-label="Tìm kiếm tài liệu" autoComplete="off"
         aria-autocomplete="list" aria-expanded={isOpen} aria-controls={isOpen && shown.length ? listId : undefined}
         aria-activedescendant={isOpen && selected !== undefined && shown[selected] ? `${listId}-${selected}` : undefined}
         value={query} placeholder="Nhập từ khóa tìm kiếm ..." onClick={onOpen}
         onChange={event => { setQuery(event.target.value); setSelected(undefined); onOpen(); }}
-        className="min-w-0 flex-1 select-text bg-transparent text-sm text-white outline-none placeholder:text-white/80" />
+        className="min-w-0 flex-1 select-text bg-transparent text-sm text-[var(--ui-header-ink)] outline-none placeholder:text-[var(--ui-header-search-placeholder)]" />
       {query && <button type="button" aria-label="Xóa từ khóa tìm kiếm" onClick={() => {
         setQuery(''); setSelected(undefined); inputRef.current?.focus(); onOpen();
-      }} className="rounded-full bg-white/25 p-0.5 hover:bg-white/40"><X aria-hidden="true" className="size-3.5" /></button>}
+      }} className="rounded-full bg-current/10 p-0.5 text-[var(--ui-header-ink)] hover:bg-current/20"><X aria-hidden="true" className="size-3.5" /></button>}
     </div>
 
     {isOpen && <div role="region" aria-label="Hộp kết quả tìm kiếm"
