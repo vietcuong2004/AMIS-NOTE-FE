@@ -132,13 +132,13 @@ export function FolderPage({ folderId, rootSpace, favoritesOnly = false, documen
     <section aria-label="Thao tác thư mục và thư mục con" className="border-b border-[var(--ui-border)]">
       <nav aria-label="Đường dẫn thư mục" className="flex w-full flex-wrap items-center gap-2 px-[5%] py-4 text-sm">
         <button type="button" {...dropProps(null)} onClick={() => onNavigate(favoritesOnly ? { type: 'favorite' } : { type: 'space_root', space: folder.space })}
-          className={`flex items-center gap-2 rounded-lg p-1 text-[var(--ui-accent)] ${dragOver === 'root' ? 'ring-2 ring-[var(--ui-primary)]' : ''}`}>
+          className={`flex items-center gap-2 rounded-lg p-1 ${dragOver === 'root' ? 'ring-2 ring-[var(--ui-primary)]' : ''}`}>
           <Home className="h-4 w-4" />{favoritesOnly ? 'Yêu thích' : folder.space === 'personal' ? 'Ghi chép của tôi' : 'Tài liệu công ty'}
         </button>
         {ancestors.map(item => <React.Fragment key={item.id}><ChevronRight className="h-3.5 w-3.5 text-[var(--ui-tertiary)]" />
           <button type="button" {...dropProps(item.id)} onClick={() => onNavigate({ type: 'folder', folderId: item.id })}
             aria-current={item.id === folder.id ? 'page' : undefined}
-            className={`rounded-lg p-1 ${item.id === folder.id ? 'font-semibold' : 'text-[var(--ui-accent)]'} ${dragOver === item.id ? 'ring-2 ring-[var(--ui-primary)]' : ''}`}>{item.name}</button>
+            className={`rounded-lg p-1 ${item.id === folder.id ? 'font-semibold' : ''} ${dragOver === item.id ? 'ring-2 ring-[var(--ui-primary)]' : ''}`}>{item.name}</button>
         </React.Fragment>)}
       </nav>
     </section>

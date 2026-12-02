@@ -80,6 +80,7 @@ export const SidebarFooter: React.FC<SidebarFooterProps> = ({
                 onClick={() => (item.target ? onNavigate(item.target) : item.onAction?.())}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={item.label}
+                data-onboarding-target={item.id === 'quick_note' ? 'quick-note' : undefined}
                 className={`w-full flex items-center justify-center p-2 rounded-xl text-xs font-medium ios-interactive transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-[#EAEAEC] text-[var(--ui-text)] font-semibold'

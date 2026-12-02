@@ -1,6 +1,7 @@
 import { memoryStorage } from '@/services/storage/memoryStorage';
 import { clearAttachments } from '@/services/storage/attachments';
 import { layoutConfig } from '@/app/config/layoutConfig';
+import { ONBOARDING_DEFERRED_KEY, ONBOARDING_STATUS_KEY, ONBOARDING_STEP_KEY, tourSteps } from '@/features/onboarding/tourSteps';
 import React, { act } from 'react';
 import { before, after, afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,6 +25,7 @@ before(async () => {
   }
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+  window.localStorage.setItem(ONBOARDING_STATUS_KEY, 'completed');
   ({ createRoot } = await import('react-dom/client'));
   ({ default: App } = await import('@/app/App'));
   ({ getStoredDocuments } = await import('@/services/storage/storage'));
@@ -49,6 +51,100 @@ async function click(element: Element | null | undefined) {
 }
 const button = (text: string, scope: ParentNode = document) => Array.from(scope.querySelectorAll('button')).find(element => element.textContent?.trim() === text);
 const heading = () => document.querySelector('main h1')?.textContent;
+
+test('onboarding welcomes a first-time visitor, explains all seven targets and remembers completion', async () => {
+  const previousLayout = layoutConfig.useSidebar2;
+  const dialog = () => document.querySelector('[data-onboarding-phase]')!;
+  layoutConfig.useSidebar2 = true;
+  window.localStorage.removeItem(ONBOARDING_STATUS_KEY);
+  try {
+    await mount('/folders/fld_work');
+    assert.equal(dialog().querySelector('h2')?.textContent, 'Chào mừng bạn đến với Ghi chép!');
+    assert.match(dialog().textContent!, /7 bước khám phá · Khoảng 1 phút/);
+    await click(button('Bắt đầu khám phá', dialog()));
+    assert.equal(button('Quay lại', dialog())?.disabled, true);
+
+    for (const [index, step] of tourSteps.entries()) {
+      assert.equal(dialog().querySelector('h2')?.textContent, step.title);
+      assert.match(dialog().textContent!, new RegExp(`Bước ${index + 1} / 7`));
+      assert.equal(dialog().querySelectorAll('.onboarding-progress span').length, 7);
+      assert.equal(dialog().querySelectorAll('.onboarding-progress [data-current]').length, 1);
+      assert(document.querySelector(`[data-onboarding-target="${step.target}"]:not([hidden])`));
+      if (index === 1) {
+        await click(button('Quay lại', dialog()));
+        assert.equal(dialog().querySelector('h2')?.textContent, tourSteps[0].title);
+        await click(button('Tiếp theo', dialog()));
+      }
+      if (step.target === 'quick-note') {
+        await mount('/folders/fld_work');
+        assert.equal(dialog().querySelector('h2')?.textContent, step.title);
+        assert.equal(window.location.pathname, '/folders/fld_work');
+        assert(document.querySelector('button[aria-label="Quick Note"][data-onboarding-target="quick-note"]'));
+        assert.equal(document.querySelector('[data-quick-note-modal]'), null);
+      }
+      await click(button(index === 6 ? 'Hoàn thành' : 'Tiếp theo', dialog()));
+    }
+
+    assert.equal(window.localStorage.getItem(ONBOARDING_STATUS_KEY), 'completed');
+    assert.equal(dialog().querySelector('h2')?.textContent, 'Tuyệt vời! Bạn đã sẵn sàng.');
+    assert.equal(document.querySelector('[data-quick-note-modal]'), null);
+    await click(button('Bắt đầu sử dụng', dialog()));
+    await click(document.querySelector('button[aria-label="Quick Note"]'));
+    assert(document.querySelector('[data-quick-note-modal][data-quick-note-view="editor"]'));
+    await mount('/private');
+    assert.equal(dialog(), null);
+  } finally {
+    layoutConfig.useSidebar2 = previousLayout;
+    window.sessionStorage.removeItem(ONBOARDING_STEP_KEY);
+    window.localStorage.setItem(ONBOARDING_STATUS_KEY, 'completed');
+  }
+});
+
+test('onboarding can be deferred, replayed from Help and skipped on either sidebar', async () => {
+  const dialog = () => document.querySelector('[data-onboarding-phase]')!;
+  const openHelp = async () => {
+    await click(document.querySelector('button[title="Trợ giúp"]'));
+    await click(button('Khám phá Ghi chép'));
+  };
+  window.localStorage.removeItem(ONBOARDING_STATUS_KEY);
+  try {
+    await mount('/private');
+    await click(button('Để sau', dialog()));
+    assert.equal(window.localStorage.getItem(ONBOARDING_STATUS_KEY), null);
+    assert.equal(window.sessionStorage.getItem(ONBOARDING_DEFERRED_KEY), 'true');
+    await mount('/templates');
+    assert.equal(dialog(), null);
+    await click(document.querySelector('button[title="Thu gọn thanh bên"]'));
+    await openHelp();
+    await click(button('Bắt đầu khám phá', dialog()));
+    assert(document.querySelector('[role="tablist"][data-onboarding-target="workspace"]'));
+    for (let step = 0; step < 6; step += 1) await click(button('Tiếp theo', dialog()));
+    assert.equal(window.location.pathname, '/templates');
+    assert(document.querySelector('button[aria-label="Quick Note"][data-onboarding-target="quick-note"]'));
+    await click(button('Bỏ qua', dialog()));
+    assert.equal(document.querySelector('[data-quick-note-modal]'), null);
+    assert.equal(window.localStorage.getItem(ONBOARDING_STATUS_KEY), 'skipped');
+    assert(document.querySelector('button[title="Mở rộng thanh bên"]'));
+    await mount('/private');
+    assert.equal(dialog(), null);
+    const quickNoteButton = document.querySelector('button[aria-label="Quick Note"]');
+    await click(quickNoteButton);
+    const quickNote = document.querySelector('[data-quick-note-modal]')!;
+    assert(quickNote);
+    await openHelp();
+    await click(button('Bắt đầu khám phá', dialog()));
+    for (let step = 0; step < 6; step += 1) await click(button('Tiếp theo', dialog()));
+    assert.equal(document.querySelector('[data-onboarding-target="quick-note"]'), quickNoteButton);
+    await act(async () => dialog().dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    assert.equal(dialog(), null);
+    assert.equal(document.querySelector('[data-quick-note-modal]'), quickNote);
+    assert.equal(document.activeElement, document.querySelector('button[title="Trợ giúp"]'));
+  } finally {
+    window.sessionStorage.removeItem(ONBOARDING_DEFERRED_KEY);
+    window.sessionStorage.removeItem(ONBOARDING_STEP_KEY);
+    window.localStorage.setItem(ONBOARDING_STATUS_KEY, 'completed');
+  }
+});
 
 test('inline comments survive navigation within the session and disappear when the session resets', async () => {
   const { saveStoredDocuments } = await import('@/services/storage/storage');
@@ -384,7 +480,8 @@ test('new document template pills insert all five templates and disappear after 
     const pill = button(template.title, pills)!;
     await act(async () => pill.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true })));
     const preview = document.querySelector(`[data-template-preview="${template.id}"]`)!;
-    assert(preview?.textContent?.includes(template.createBlocks()[0].content));
+    const firstBlock = template.createBlocks()[0];
+    assert(preview?.textContent?.includes(firstBlock.content || firstBlock.properties!.placeholder!));
     await act(async () => {
       pill.dispatchEvent(new window.MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
       preview.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
@@ -409,6 +506,9 @@ test('new document template pills insert all five templates and disappear after 
     assert.equal(saved.space, base.space);
     assert.deepEqual(saved.blocks.map(block => block.type), template.createBlocks().map(block => block.type));
     assert.equal(new Set(saved.blocks.map(block => block.id)).size, saved.blocks.length);
+    assert(saved.blocks.filter(block => !/^h[1-4]$/.test(block.type)).every(block => block.content === ''));
+    assert(saved.blocks.every(block => block.properties?.listItems?.every(item => !item.content && !item.checked) ?? true));
+    assert(saved.blocks.every(block => block.properties?.tableData?.rows.every(row => row.every(cell => !cell)) ?? true));
   }
   await mount('/documents/pill-template');
   assert.equal(document.querySelector('[aria-label="Mẫu tài liệu"]'), null);
@@ -426,6 +526,31 @@ test('new document template pills insert all five templates and disappear after 
     input.dispatchEvent(new window.Event('input', { bubbles: true }));
   });
   assert.equal(document.querySelector('[aria-label="Mẫu tài liệu"]'), null);
+});
+
+test('document template hints are placeholders and typing saves only the entered values', async () => {
+  await mount('/templates');
+  await click(document.querySelector('main article button[aria-label="Sử dụng mẫu Biên bản cuộc họp"]'));
+  const path = window.location.pathname;
+  const findField = (hint: string) => document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[placeholder="${hint}"]`)!;
+  const fill = async (hint: string, value: string) => {
+    const field = findField(hint);
+    assert(field, hint);
+    assert.equal(field.value, '', hint);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value);
+      field.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+  };
+  await fill('Nhập chủ đề cuộc họp…', 'Trao đổi về bản phát hành');
+  await fill('Nhập giờ bắt đầu và kết thúc…', '09:15 - 09:45');
+  await fill('Nhập họ và tên…', 'Nguyễn An');
+  await mount('/private');
+  await mount(path);
+  assert.equal(findField('Nhập chủ đề cuộc họp…').value, 'Trao đổi về bản phát hành');
+  assert.equal(findField('Nhập giờ bắt đầu và kết thúc…').value, '09:15 - 09:45');
+  assert.equal(findField('Nhập họ và tên…').value, 'Nguyễn An');
+  assert.equal(findField('Nhập ngày họp…').value, '');
 });
 
 test('the document header shows the saved access role next to the full-screen button', async () => {
@@ -712,7 +837,7 @@ test('Sidebar2 switches workspaces, preserves folder actions and keeps only one 
     const quickMenu = sidebar.querySelector('#quick-action-dialog')!;
     assert.deepEqual(
       Array.from(quickMenu.querySelectorAll('button:not([aria-label="Đóng thao tác nhanh"])')).map((btn) => btn.textContent?.trim()),
-      ['Sơ đồ tư duy', 'Ghi chú cá nhân', 'Biên bản cuộc họp', 'Kế hoạch công việc', 'Kế hoạch tuần', 'Tài liệu nội bộ', 'Tạo mẫu Excel']
+      ['Ghi chú', 'Biên bản cuộc họp', 'Kế hoạch tuần', 'Tạo mẫu Excel', 'Sơ đồ tư duy']
     );
     await click(quickMenu.querySelector('button[aria-label="Đóng thao tác nhanh"]'));
     const resize = async (from: number, to: number) => {
@@ -849,7 +974,7 @@ test('ODT sample renders links inside list text and keeps them aligned after edi
   assert(parent.querySelector('[data-linked-text]')?.textContent?.startsWith('Mới: '));
 });
 
-test('editor width toggle switches between reading and wide content without changing text', async () => {
+test('reading mode uses wide layout and fullscreen hides sidebar and header with a back button', async () => {
   const doc = getStoredDocuments().find(item => !item.isTrash && item.space === 'personal')!;
   const origPrint = window.print;
   let printCalls = 0;
@@ -872,27 +997,52 @@ test('editor width toggle switches between reading and wide content without chan
     assert.equal(button('Đã yêu thích', headerActions), undefined);
     assert.equal(button('Yêu thích', headerActions), undefined);
 
-    const toggle = document.querySelector<HTMLButtonElement>('button[aria-label="Xem toàn màn hình"]')!;
+    const appHeader = document.querySelector<HTMLElement>('.main-header')!;
+    const sidebar = document.querySelector<HTMLElement>('aside')!;
+    assert.equal(appHeader.closest('[hidden]'), null);
+    assert.equal(sidebar.closest('[hidden]'), null);
+
+    // Expand a sidebar folder to verify sidebar state is preserved after exiting fullscreen.
+    const folderToggle = sidebar.querySelector<HTMLButtonElement>('[data-folder-id] button[aria-expanded="false"]');
+    if (folderToggle) {
+      await click(folderToggle);
+      assert.equal(folderToggle.getAttribute('aria-expanded'), 'true');
+    }
+
+    const fullscreenButton = document.querySelector<HTMLButtonElement>('button[aria-label="Xem toàn màn hình"]')!;
     const content = document.querySelector<HTMLElement>('[data-content-width]')!;
     const initialText = document.querySelector<HTMLTextAreaElement>('#document-editor-container textarea')?.value;
-    assert.equal(toggle.getAttribute('aria-pressed'), 'true');
-    assert.equal(toggle.textContent, 'Xem toàn màn hình');
+    assert.equal(fullscreenButton.getAttribute('aria-pressed'), 'false');
+    assert.equal(fullscreenButton.textContent, 'Xem toàn màn hình');
+    assert.equal(content.getAttribute('data-content-width'), 'reading');
     assert(content.classList.contains('px-[5%]'));
     assert(!content.firstElementChild?.classList.contains('max-w-2xl'));
 
-    await click(toggle);
-    assert.equal(toggle.getAttribute('aria-pressed'), 'false');
-    assert.equal(toggle.textContent, 'Vừa đọc');
-    assert(content.firstElementChild?.classList.contains('max-w-2xl'));
-    assert(content.firstElementChild?.classList.contains('mx-auto'));
+    // Enter fullscreen mode: header & sidebar hide, back button appears, content stays intact.
+    await click(fullscreenButton);
+    assert(appHeader.closest('[hidden]'));
+    assert(sidebar.closest('[hidden]'));
+    assert.equal(document.querySelector('[data-doc-header-actions]'), null);
+    assert.equal(content.getAttribute('data-content-width'), 'fullscreen');
+    assert(!content.firstElementChild?.classList.contains('max-w-2xl'));
     assert.equal(document.querySelector<HTMLTextAreaElement>('#document-editor-container textarea')?.value, initialText);
 
-    await click(toggle);
-    assert.equal(toggle.getAttribute('aria-pressed'), 'true');
-    assert.equal(toggle.textContent, 'Xem toàn màn hình');
-    assert(!content.firstElementChild?.classList.contains('max-w-2xl'));
+    const backButton = document.querySelector<HTMLButtonElement>('button[aria-label="Quay lại chế độ vừa đọc"]')!;
+    assert(backButton);
+    assert.equal(backButton.textContent?.trim(), 'Quay lại');
 
-    await click(button('In', headerActions));
+    // Return to reading mode via back button: header & sidebar reappear with wide reading layout and preserved sidebar state.
+    await click(backButton);
+    assert.equal(appHeader.closest('[hidden]'), null);
+    assert.equal(sidebar.closest('[hidden]'), null);
+    assert(document.querySelector('[data-doc-header-actions]'));
+    assert.equal(content.getAttribute('data-content-width'), 'reading');
+    assert(!content.firstElementChild?.classList.contains('max-w-2xl'));
+    if (folderToggle) {
+      assert.equal(folderToggle.getAttribute('aria-expanded'), 'true');
+    }
+
+    await click(button('In', document.querySelector<HTMLElement>('[data-doc-header-actions]')!));
     assert.equal(printCalls, 1, 'Clicking In must trigger browser native print/PDF export');
   } finally {
     Object.defineProperty(window, 'print', { configurable: true, writable: true, value: origPrint });
@@ -2820,7 +2970,7 @@ test('Excel workspace calculates formulas and saves formatting and additional sh
   });
   assert.equal(heading(), 'Kế hoạch công việc.xlsx');
   const toolbarTabs = workspace().querySelectorAll('[aria-label="Nhóm công cụ bảng tính"] button');
-  assert.deepEqual(Array.from(toolbarTabs, tab => tab.textContent), ['Trang chủ', 'Chèn', 'Dữ liệu', 'Xem']);
+  assert.deepEqual(Array.from(toolbarTabs, tab => tab.textContent?.trim()), ['Trang chủ', 'Chèn']);
   assert.equal(toolbarTabs[0]?.getAttribute('aria-pressed'), 'true');
   assert.equal(button('Chia sẻ', workspace()), undefined);
   await click(button('Chia sẻ', document.querySelector('[data-doc-header-actions]')!));
@@ -2858,6 +3008,122 @@ test('Excel workspace calculates formulas and saves formatting and additional sh
   assert.equal(input('Thanh công thức').value, '=SUM(A2:A4)');
   await click(button('Bảng 3', sheetTabs()));
   assert.equal(input('Ô A2').value, 'Nội dung trang mới');
+
+  // Google Sheets-style footer: + and ☰ buttons on left, all-sheets menu above ☰, and tab actions (Đổi tên / Nhân bản / Xóa)
+  const addSheetBtn = sheetTabs().querySelector('[aria-label="Thêm trang tính"]')!;
+  const allSheetsBtn = sheetTabs().querySelector('[aria-label="Tất cả trang tính"]')!;
+  assert.equal(addSheetBtn.nextElementSibling, allSheetsBtn);
+  await click(allSheetsBtn);
+  const sheetMenu = workspace().querySelector('[role="menu"][aria-label="Danh sách trang tính"]')!;
+  assert(sheetMenu);
+  const menuItems = Array.from(sheetMenu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+  assert.deepEqual(menuItems.map(item => item.textContent?.trim()), ['Kế hoạch', 'Theo dõi tiến độ', 'Bảng 3']);
+  assert(menuItems[2]?.querySelector('svg.lucide-check'));
+  await click(menuItems[1]);
+  assert.equal(workspace().querySelector('[role="menu"][aria-label="Danh sách trang tính"]'), null);
+  assert.equal(button('Theo dõi tiến độ', sheetTabs())?.getAttribute('aria-pressed'), 'true');
+
+  // Right-click (or click ▾) on a tab shows only Xóa and Đổi tên
+  await act(async () => {
+    button('Bảng 3', sheetTabs())!.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  });
+  const tabActionMenu = workspace().querySelector('[role="menu"][aria-label="Thao tác trang tính"]')!;
+  assert.deepEqual(
+    Array.from(tabActionMenu.querySelectorAll('[role="menuitem"]'), item => item.textContent?.trim()),
+    ['Xóa', 'Đổi tên'],
+  );
+  await click(button('Đổi tên', tabActionMenu));
+  const renameField = sheetTabs().querySelector<HTMLInputElement>('input[aria-label="Đổi tên Bảng 3"]')!;
+  await setInput(renameField, 'Ghi chú');
+  await act(async () => {
+    renameField.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+  assert(button('Ghi chú', sheetTabs()));
+  await click(sheetTabs().querySelector('[aria-label="Tùy chọn Ghi chú"]'));
+  await click(button('Xóa', workspace().querySelector('[role="menu"][aria-label="Thao tác trang tính"]')!));
+  assert.equal(button('Ghi chú', sheetTabs()), undefined);
+
+  // Chèn dropdown menu: Hàng (trên/dưới), Cột (trái/phải), Trang tính while keeping formatting bar visible
+  await act(async () => input('Ô B2').focus());
+  await click(button('Chèn', workspace().querySelector('[aria-label="Nhóm công cụ bảng tính"]')!));
+  const insertMenu = workspace().querySelector('[role="menu"][aria-label="Menu chèn"]')!;
+  assert(insertMenu);
+  assert(workspace().querySelector('[aria-label="In đậm"]'), 'Formatting bar should stay visible when Chèn menu opens');
+  assert.deepEqual(
+    Array.from(insertMenu.querySelectorAll(':scope > div > button, :scope > button'), btn => btn.textContent?.trim()),
+    ['Hàng', 'Cột', 'Trang tính'],
+  );
+
+  await click(button('Hàng', insertMenu));
+  const rowSubmenu = insertMenu.querySelector('[role="menu"][aria-label="Chèn hàng"]')!;
+  assert.deepEqual(
+    Array.from(rowSubmenu.querySelectorAll('[role="menuitem"]'), item => item.textContent?.trim()),
+    ['Chèn hàng bên trên', 'Chèn hàng bên dưới'],
+  );
+  await click(button('Chèn hàng bên trên', rowSubmenu));
+  assert.equal(input('Ô B2').value, '');
+  assert.equal(input('Ô B3').value, 'Minh Anh');
+
+  await act(async () => input('Ô B3').focus());
+  await click(button('Chèn', workspace().querySelector('[aria-label="Nhóm công cụ bảng tính"]')!));
+  await click(button('Hàng', workspace().querySelector('[role="menu"][aria-label="Menu chèn"]')!));
+  await click(button('Chèn hàng bên dưới', workspace().querySelector('[role="menu"][aria-label="Chèn hàng"]')!));
+  assert.equal(input('Ô B4').value, '');
+
+  await act(async () => input('Ô B3').focus());
+  await click(button('Chèn', workspace().querySelector('[aria-label="Nhóm công cụ bảng tính"]')!));
+  await click(button('Cột', workspace().querySelector('[role="menu"][aria-label="Menu chèn"]')!));
+  const colSubmenu = workspace().querySelector('[role="menu"][aria-label="Chèn cột"]')!;
+  assert.deepEqual(
+    Array.from(colSubmenu.querySelectorAll('[role="menuitem"]'), item => item.textContent?.trim()),
+    ['Chèn cột bên trái', 'Chèn cột bên phải'],
+  );
+  await click(button('Chèn cột bên trái', colSubmenu));
+  assert.equal(input('Ô C3').value, 'Minh Anh');
+
+  await act(async () => input('Ô C3').focus());
+  await click(button('Chèn', workspace().querySelector('[aria-label="Nhóm công cụ bảng tính"]')!));
+  await click(button('Cột', workspace().querySelector('[role="menu"][aria-label="Menu chèn"]')!));
+  await click(button('Chèn cột bên phải', workspace().querySelector('[role="menu"][aria-label="Chèn cột"]')!));
+  assert.equal(input('Ô D1').value, 'Cột D');
+
+  // Right-click on a cell opens the Google Sheets-style cell context menu
+  const rightClickCell = async (coordinate: string) => {
+    await act(async () => {
+      input(`Ô ${coordinate}`).dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
+    });
+    return document.querySelector<HTMLElement>('[role="menu"][aria-label="Thao tác ô bảng tính"]')!;
+  };
+  let cellMenu = await rightClickCell('C3');
+  assert(cellMenu);
+  assert.deepEqual(
+    Array.from(cellMenu.querySelectorAll('[role="menuitem"]'), el => el.querySelector('span span, span')?.textContent?.trim() ?? el.textContent?.trim()),
+    ['Cắt', 'Sao chép', 'Dán', 'Dán đặc biệt', 'Chèn 1 hàng lên trên', 'Chèn 1 cột bên trái', 'Chèn ô', 'Xóa hàng', 'Xóa cột', 'Xóa ô'],
+  );
+
+  // Copy & Paste via cell context menu
+  await click(Array.from(cellMenu.querySelectorAll('button')).find(btn => btn.textContent?.includes('Sao chép')));
+  assert.equal(document.querySelector('[role="menu"][aria-label="Thao tác ô bảng tính"]'), null);
+  cellMenu = await rightClickCell('D3');
+  await click(Array.from(cellMenu.querySelectorAll('button')).find(btn => btn.textContent?.includes('Dán') && !btn.textContent?.includes('đặc biệt')));
+  assert.equal(input('Ô D3').value, 'Minh Anh');
+
+  // Cut clears source cell
+  cellMenu = await rightClickCell('D3');
+  await click(Array.from(cellMenu.querySelectorAll('button')).find(btn => btn.textContent?.includes('Cắt')));
+  assert.equal(input('Ô D3').value, '');
+
+  // Insert cell shift right & delete cell shift left
+  cellMenu = await rightClickCell('C3');
+  await click(Array.from(cellMenu.querySelectorAll('button')).find(btn => btn.textContent?.includes('Chèn ô')));
+  await click(button('Chèn ô và dịch sang phải', cellMenu));
+  assert.equal(input('Ô C3').value, '');
+  assert.equal(input('Ô D3').value, 'Minh Anh');
+
+  cellMenu = await rightClickCell('C3');
+  await click(Array.from(cellMenu.querySelectorAll('button')).find(btn => btn.textContent?.includes('Xóa ô')));
+  await click(button('Xóa ô và dịch sang trái', cellMenu));
+  assert.equal(input('Ô C3').value, 'Minh Anh');
 });
 
 test('mind map opens on a dedicated canvas and dragging directly from node text saves its position', async () => {
@@ -3485,7 +3751,7 @@ test('creating a new document focuses its title and pressing Enter saves immedia
   const sidebarQuickMenu = document.querySelector('#quick-action-dialog')!;
   assert.deepEqual(
     Array.from(sidebarQuickMenu.querySelectorAll('button:not([aria-label="Đóng thao tác nhanh"])')).map((btn) => btn.textContent?.trim()),
-    ['Sơ đồ tư duy', 'Ghi chú cá nhân', 'Biên bản cuộc họp', 'Kế hoạch công việc', 'Kế hoạch tuần', 'Tài liệu nội bộ', 'Tạo mẫu Excel']
+    ['Ghi chú', 'Biên bản cuộc họp', 'Kế hoạch tuần', 'Tạo mẫu Excel', 'Sơ đồ tư duy']
   );
   await click(button('Kế hoạch tuần', sidebarQuickMenu));
   assert.equal(document.querySelector('#quick-action-dialog'), null);
@@ -4625,9 +4891,7 @@ test('mind map quick action displays three templates and saves an editable meeti
       const initialCount = getStoredDocuments().length;
       await click(document.querySelector('aside button[title="Thao tác nhanh khác"]'));
       const menu = document.querySelector('#quick-action-dialog')!;
-      const action = menu.querySelectorAll('button')[1];
-      assert.equal(action.textContent?.trim(), 'Sơ đồ tư duy');
-      await click(action);
+      await click(button('Sơ đồ tư duy', menu));
       assert.equal(window.location.pathname, `${workspacePath}/mind-maps`);
       assert.equal(getStoredDocuments().length, initialCount);
       assert.equal(document.querySelector('#quick-action-dialog'), null);

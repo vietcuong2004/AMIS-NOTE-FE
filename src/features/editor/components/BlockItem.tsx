@@ -205,7 +205,7 @@ export const BlockItem: React.FC<BlockItemProps> = ({
       case 'h4':
         return <LinkedTextarea links={block.properties?.inlineLinks} groupMentions={block.properties?.inlineGroupMentions} onGroupMentionClick={onGroupMentionClick} ref={textRef} rows={1} disabled={isReadOnly}
           value={block.content} onChange={handleTextChange} onKeyDown={handleKeyDown}
-          placeholder="Tiêu đề 4..."
+          placeholder={block.properties?.placeholder ?? 'Tiêu đề 4...'}
           className="w-full text-sm font-semibold bg-transparent resize-none focus:outline-none placeholder:text-[#C7C7CC] mt-1" />;
       case 'h1':
         return (
@@ -216,7 +216,7 @@ export const BlockItem: React.FC<BlockItemProps> = ({
             value={block.content}
             onChange={handleTextChange}
             onKeyDown={handleKeyDown}
-            placeholder="Tiêu đề 1..."
+            placeholder={block.properties?.placeholder ?? 'Tiêu đề 1...'}
             className="w-full text-2xl md:text-3xl font-extrabold text-[var(--ui-text)] bg-transparent resize-none focus:outline-none placeholder:text-[#C7C7CC] leading-tight tracking-tight"
           />
         );
@@ -230,7 +230,7 @@ export const BlockItem: React.FC<BlockItemProps> = ({
             value={block.content}
             onChange={handleTextChange}
             onKeyDown={handleKeyDown}
-            placeholder="Tiêu đề 2..."
+            placeholder={block.properties?.placeholder ?? 'Tiêu đề 2...'}
             className="w-full text-xl md:text-2xl font-bold text-[var(--ui-text)] bg-transparent resize-none focus:outline-none placeholder:text-[#C7C7CC] leading-snug tracking-tight mt-1"
           />
         );
@@ -244,7 +244,7 @@ export const BlockItem: React.FC<BlockItemProps> = ({
             value={block.content}
             onChange={handleTextChange}
             onKeyDown={handleKeyDown}
-            placeholder="Tiêu đề 3..."
+            placeholder={block.properties?.placeholder ?? 'Tiêu đề 3...'}
             className="w-full text-base md:text-lg font-semibold text-[var(--ui-text)] bg-transparent resize-none focus:outline-none placeholder:text-[#C7C7CC] tracking-tight mt-1"
           />
         );
@@ -279,7 +279,7 @@ export const BlockItem: React.FC<BlockItemProps> = ({
                 value={block.content}
                 onChange={handleTextChange}
                 onKeyDown={handleKeyDown}
-                placeholder="Tiêu đề mục thu gọn..."
+                placeholder={block.properties?.placeholder ?? 'Tiêu đề mục thu gọn...'}
                 className={`w-full font-semibold text-[var(--ui-text)] bg-transparent resize-none focus:outline-none placeholder:text-[#C7C7CC] ${block.properties?.headingLevel === 1 ? 'text-2xl' : block.properties?.headingLevel === 2 ? 'text-xl' : block.properties?.headingLevel === 3 ? 'text-lg' : 'text-sm'}`}
               />
             </div>
@@ -341,8 +341,8 @@ export const BlockItem: React.FC<BlockItemProps> = ({
                 value={block.content}
                 onChange={handleTextChange}
                 onKeyDown={handleKeyDown}
-                placeholder="Nội dung chú thích nổi bật..."
-                className="w-full text-xs font-medium bg-transparent resize-none focus:outline-none leading-relaxed text-[var(--ui-text)]"
+                placeholder={block.properties?.placeholder ?? 'Nội dung chú thích nổi bật...'}
+                className="w-full text-xs font-medium bg-transparent resize-none focus:outline-none leading-relaxed text-[var(--ui-text)] placeholder:text-[var(--ui-tertiary)]"
               />
             </div>
           </div>
@@ -418,7 +418,8 @@ export const BlockItem: React.FC<BlockItemProps> = ({
                 <input
                   type="text"
                   disabled={isReadOnly}
-                  value={props.meetingTime || '09:00 - 10:30'}
+                  value={props.meetingTime ?? '09:00 - 10:30'}
+                  placeholder="Nhập giờ bắt đầu và kết thúc…"
                   onChange={(e) =>
                     onUpdate(block.id, block.content, { ...props, meetingTime: e.target.value })
                   }
@@ -430,7 +431,8 @@ export const BlockItem: React.FC<BlockItemProps> = ({
                 <input
                   type="text"
                   disabled={isReadOnly}
-                  value={isReadOnly ? formatDateTime(props.meetingDate) : props.meetingDate || formatDateTime(new Date())}
+                  value={isReadOnly && props.meetingDate !== '' ? formatDateTime(props.meetingDate) : props.meetingDate ?? formatDateTime(new Date())}
+                  placeholder="Nhập ngày họp…"
                   onChange={(e) =>
                     onUpdate(block.id, block.content, { ...props, meetingDate: e.target.value })
                   }
@@ -442,7 +444,8 @@ export const BlockItem: React.FC<BlockItemProps> = ({
                 <input
                   type="text"
                   disabled={isReadOnly}
-                  value={props.meetingLocation || 'Phòng họp Tầng 3'}
+                  value={props.meetingLocation ?? 'Phòng họp Tầng 3'}
+                  placeholder="Nhập phòng họp hoặc địa điểm…"
                   onChange={(e) =>
                     onUpdate(block.id, block.content, { ...props, meetingLocation: e.target.value })
                   }
@@ -454,7 +457,8 @@ export const BlockItem: React.FC<BlockItemProps> = ({
                 <input
                   type="text"
                   disabled={isReadOnly}
-                  value={props.meetingLink || 'https://meet.google.com/abc-def-ghi'}
+                  value={props.meetingLink ?? 'https://meet.google.com/abc-def-ghi'}
+                  placeholder="Dán liên kết cuộc họp…"
                   onChange={(e) =>
                     onUpdate(block.id, block.content, { ...props, meetingLink: e.target.value })
                   }
@@ -691,9 +695,9 @@ export const BlockItem: React.FC<BlockItemProps> = ({
             placeholder={
               block.content === '/'
                 ? 'Nhập để tìm kiếm'
-                : afterList ? 'Nhấn / để chèn các khối' : 'Gõ nội dung hoặc gõ / để mở tiện ích...'
+                : block.properties?.placeholder ?? (afterList ? 'Nhấn / để chèn các khối' : 'Gõ nội dung hoặc gõ / để mở tiện ích...')
             }
-            className={`w-full text-sm text-[var(--ui-text)] bg-transparent resize-none focus:outline-none placeholder:text-[var(--ui-tertiary)] leading-6 ${afterList ? 'placeholder:opacity-0 focus:placeholder:opacity-100' : ''} ${
+            className={`w-full text-sm text-[var(--ui-text)] bg-transparent resize-none focus:outline-none placeholder:text-[var(--ui-tertiary)] leading-6 ${afterList && !block.properties?.placeholder ? 'placeholder:opacity-0 focus:placeholder:opacity-100' : ''} ${
               block.content.startsWith('/') ? 'font-mono' : ''
             }`}
           />

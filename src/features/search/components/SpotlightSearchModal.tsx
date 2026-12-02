@@ -215,7 +215,7 @@ export function SpotlightSearchModal({
   }, [selected]);
 
   return <div ref={root} onKeyDown={keyboard} className="relative min-w-0">
-    <div className={`flex h-8 items-center gap-2 rounded-lg border bg-[var(--ui-header-search)] px-2.5 text-[var(--ui-header-ink)] ${isOpen ? 'border-[var(--ui-header-search-focus)]' : 'border-[var(--ui-header-search-border)]'}`}>
+    <div data-onboarding-target="search" className={`flex h-8 items-center gap-2 rounded-lg border bg-[var(--ui-header-search)] px-2.5 text-[var(--ui-header-ink)] ${isOpen ? 'border-[var(--ui-header-search-focus)]' : 'border-[var(--ui-header-search-border)]'}`}>
       <Search aria-hidden="true" className="size-4 shrink-0" />
       <input ref={inputRef} id="top-search" type="text" role="combobox" aria-label="Tìm kiếm tài liệu" autoComplete="off"
         aria-autocomplete="list" aria-expanded={isOpen} aria-controls={isOpen && shown.length ? listId : undefined}

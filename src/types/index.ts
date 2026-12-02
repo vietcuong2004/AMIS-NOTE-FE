@@ -115,6 +115,7 @@ export interface GroupAccess {
 }
 
 export interface BlockProperties {
+  placeholder?: string;
   inlineLinks?: InlineLink[];
   /** Stored under the existing key so previously saved group mentions still load. */
   inlineGroupMentions?: InlineMention[];
@@ -123,7 +124,7 @@ export interface BlockProperties {
   underline?: boolean;
   fontFamily?: string;
   fontSize?: number;
-  listItems?: { id: string; content: string; checked?: boolean; level?: number; inlineLinks?: InlineLink[]; inlineGroupMentions?: InlineMention[] }[];
+  listItems?: { id: string; content: string; placeholder?: string; checked?: boolean; level?: number; inlineLinks?: InlineLink[]; inlineGroupMentions?: InlineMention[] }[];
   textColor?: string;
   backgroundColor?: string;
   mention?: {

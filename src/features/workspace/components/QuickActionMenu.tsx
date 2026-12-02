@@ -1,6 +1,5 @@
 import React from 'react';
-import { BookOpen, Calendar, FileSpreadsheet, FileText, Network, Target, Users, X } from 'lucide-react';
-import { TEMPLATES } from '@/mocks/mockData';
+import { Calendar, FileSpreadsheet, FileText, Network, Users, X } from 'lucide-react';
 
 interface QuickActionMenuProps {
   positionClassName: string;
@@ -10,13 +9,11 @@ interface QuickActionMenuProps {
   onSelectTemplate: (templateId: string) => void;
 }
 
-const TEMPLATE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  tpl_personal_note: FileText,
-  tpl_meeting_minutes: Users,
-  tpl_work_plan: Target,
-  tpl_weekly_plan: Calendar,
-  tpl_internal_doc: BookOpen,
-};
+const QUICK_TEMPLATES = [
+  { id: 'tpl_personal_note', label: 'Ghi chú', Icon: FileText },
+  { id: 'tpl_meeting_minutes', label: 'Biên bản cuộc họp', Icon: Users },
+  { id: 'tpl_weekly_plan', label: 'Kế hoạch tuần', Icon: Calendar },
+];
 
 /** Shared sidebar quick-action popover. */
 export const QuickActionMenu: React.FC<QuickActionMenuProps> = ({
@@ -47,31 +44,27 @@ export const QuickActionMenu: React.FC<QuickActionMenuProps> = ({
         </button>
       </div>
 
-      <button type="button" onClick={() => { onOpenMindMaps(); onClose(); }}
-        className="mx-1.5 flex w-[calc(100%_-_12px)] items-center gap-2.5 rounded-lg bg-blue-500/10 px-2.5 py-2 text-sm font-semibold text-[var(--ui-accent)] hover:bg-blue-500/20">
-        <Network aria-hidden="true" className="h-4 w-4 shrink-0" />Sơ đồ tư duy
-      </button>
-
-      {TEMPLATES.map((template) => {
-        const Icon = TEMPLATE_ICONS[template.id] || FileText;
-        return (
-          <button
-            key={template.id}
-            type="button"
-            onClick={() => {
-              onSelectTemplate(template.id);
-              onClose();
-            }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[var(--ui-text)] hover:bg-[var(--ui-hover)] transition-colors cursor-pointer"
-          >
-            <Icon className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75] shrink-0" />
-            <span className="truncate">{template.title}</span>
-          </button>
-        );
-      })}
+      {QUICK_TEMPLATES.map(({ id, label, Icon }) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => {
+            onSelectTemplate(id);
+            onClose();
+          }}
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[var(--ui-text)] hover:bg-[var(--ui-hover)] transition-colors cursor-pointer"
+        >
+          <Icon aria-hidden="true" className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75] shrink-0" />
+          <span className="truncate">{label}</span>
+        </button>
+      ))}
       <button type="button" onClick={() => { onOpenExcelTemplates(); onClose(); }}
         className="mx-1.5 flex w-[calc(100%_-_12px)] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-[var(--ui-text)] hover:bg-[var(--ui-hover)]">
         <FileSpreadsheet aria-hidden="true" className="h-4 w-4 shrink-0 text-green-700" />Tạo mẫu Excel
+      </button>
+      <button type="button" onClick={() => { onOpenMindMaps(); onClose(); }}
+        className="mx-1.5 flex w-[calc(100%_-_12px)] items-center gap-2.5 rounded-lg bg-blue-500/10 px-2.5 py-2 text-sm font-semibold text-[var(--ui-accent)] hover:bg-blue-500/20">
+        <Network aria-hidden="true" className="h-4 w-4 shrink-0" />Sơ đồ tư duy
       </button>
     </div>
   );

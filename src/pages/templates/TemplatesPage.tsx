@@ -25,8 +25,14 @@ function NoteTemplatePreview({ blocks, compact = false }: { blocks: Block[]; com
       if (block.type === 'meeting_attendees') return <div key={block.id}><p className="font-semibold mb-1">Thành phần tham dự</p>{block.properties?.attendees?.slice(0, 3).map((attendee, index) => <p key={index}>{attendee.name} · {attendee.role}</p>)}</div>;
       if (block.type === 'meeting_agenda') return <div key={block.id}>{block.properties?.agenda?.map(item => <p key={item.id} className="mb-1">• {item.title}</p>)}</div>;
       if (block.type === 'meeting_action_items') return <div key={block.id}>{block.properties?.actionItems?.map(item => <p key={item.id} className="flex gap-1 mb-1"><CheckSquare className="w-3 h-3 shrink-0" />{item.task}</p>)}</div>;
-      return <p key={block.id} className={`${/^h[1-4]$/.test(block.type) ? 'font-semibold' : 'text-[var(--ui-muted)]'} ${block.type === 'h1' && !compact ? 'text-base' : ''} ${compact ? 'line-clamp-2' : ''}`}>
-        {block.type === 'checklist' ? '☐ ' : block.type === 'bullet' ? '• ' : ''}{block.content}
+      const marker = block.type === 'checklist' ? '☐ ' : block.type === 'bullet' ? '• ' : '';
+      if (block.properties?.listItems?.length) return <div key={block.id} className="space-y-1">
+        {block.properties.listItems.slice(0, compact ? 2 : undefined).map(item => <p key={item.id} className="text-[var(--ui-tertiary)]">{marker}{item.content || item.placeholder}</p>)}
+      </div>;
+      const isHeading = /^h[1-4]$/.test(block.type);
+      const tone = !block.content ? 'text-[var(--ui-tertiary)]' : isHeading ? '' : 'text-[var(--ui-muted)]';
+      return <p key={block.id} className={`${isHeading ? 'font-semibold' : ''} ${tone} ${block.type === 'h1' && !compact ? 'text-base' : ''} ${compact ? 'line-clamp-2' : ''}`}>
+        {marker}{block.content || block.properties?.placeholder}
       </p>;
     })}
   </div>;
@@ -77,7 +83,7 @@ export const TemplatesPage: React.FC<{ onUseTemplate: (templateId: string) => vo
           </div>
           <div><h2 className="text-lg font-semibold">{selected.displayTitle}</h2><p className="text-xs text-[var(--ui-muted)] mt-1 leading-relaxed">{selected.description}</p></div>
           {!('diagram' in selected) && !('sheet' in selected) && <div className="space-y-2"><p className="text-xs font-medium">Bao gồm các phần:</p>
-            {selected.blocks.filter(block => /^h[1-4]$/.test(block.type) || block.type.startsWith('meeting_')).map(block => <p key={block.id} className="flex items-center gap-2 text-xs text-[var(--ui-muted)]"><FileText className="w-4 h-4 shrink-0" />{block.type === 'meeting_info' ? 'Thông tin cuộc họp' : block.content}</p>)}
+            {selected.blocks.filter(block => (/^h[1-4]$/.test(block.type) && block.content) || block.type.startsWith('meeting_')).map(block => <p key={block.id} className="flex items-center gap-2 text-xs text-[var(--ui-muted)]"><FileText className="w-4 h-4 shrink-0" />{block.type === 'meeting_info' ? 'Thông tin cuộc họp' : block.content}</p>)}
           </div>}
           <button type="button" onClick={() => onUseTemplate(selected.id)} className="w-full rounded-lg theme-primary bg-[var(--ui-primary)] text-white py-3 text-sm font-semibold hover:bg-[var(--ui-primary-hover)]">Sử dụng mẫu</button>
         </aside>}

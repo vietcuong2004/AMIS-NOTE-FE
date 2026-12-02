@@ -38,6 +38,7 @@ interface HeaderProps {
   onSidebarVariantChange: (variant: 1 | 2) => void;
   search: React.ReactNode;
   onOpenChat: () => void;
+  onOpenTour: () => void;
   onNavigateHome?: () => void;
 }
 
@@ -48,6 +49,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSidebarVariantChange,
   search,
   onOpenChat,
+  onOpenTour,
   onNavigateHome
 }) => {
   const [activeDropdown, setActiveDropdown] = useState<'help' | 'more' | 'account' | 'launcher' | 'notification' | null>(null);
@@ -56,6 +58,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [showAppearance, setShowAppearance] = useState(false);
 
   const headerRef = useRef<HTMLDivElement>(null);
+  const helpTrigger = useRef<HTMLButtonElement>(null);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -360,6 +363,8 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <button
                 type="button"
+                ref={helpTrigger}
+                aria-expanded={activeDropdown === 'help'}
                 onClick={() => setActiveDropdown(activeDropdown === 'help' ? null : 'help')}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--ui-header-ink)] hover:bg-[var(--ui-header-hover)] transition-colors cursor-pointer"
                 title="Trợ giúp"
@@ -380,6 +385,15 @@ export const Header: React.FC<HeaderProps> = ({
                       <div className="misa-helpmenu-group-title text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">
                         Trợ giúp
                       </div>
+                      <button type="button" className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[var(--ui-text)] hover:bg-[var(--ui-hover)] cursor-pointer"
+                        onClick={() => {
+                          helpTrigger.current?.focus();
+                          setActiveDropdown(null);
+                          onOpenTour();
+                        }}>
+                        <Layers aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--ui-brand)]" />
+                        Khám phá Ghi chép
+                      </button>
                       <a
                         target="_blank"
                         rel="noreferrer"

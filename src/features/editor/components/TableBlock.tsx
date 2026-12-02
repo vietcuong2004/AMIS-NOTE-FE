@@ -8,6 +8,7 @@ export function TableBlock({ block, readOnly, onChange }: {
   block: Block; readOnly: boolean; onChange: (content: string, properties: BlockProperties) => void;
 }) {
   const data = block.properties?.tableData || { headers: ['Công việc', 'Người phụ trách', 'Trạng thái'], rows: [['', '', '']] };
+  const templatePlaceholder = block.properties?.placeholder;
   const [selection, setSelection] = useState<Selection | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -101,14 +102,18 @@ export function TableBlock({ block, readOnly, onChange }: {
             </td>}
             {data.headers.map((header, column) => {
               const cell = row[column] || '';
+              const placeholder = templatePlaceholder && header ? `Nhập ${header.toLocaleLowerCase('vi')}…` : templatePlaceholder ?? '...';
               const update = (value: string) => save({ ...data, rows: data.rows.map((values, index) => index === rowIndex ? data.headers.map((_, col) => col === column ? value : values[col] || '') : values) });
               return <td key={column} className={`${cellClass} ${selected(rowIndex, column) ? 'bg-blue-100' : ''}`}
                 onMouseDown={() => { start.current = { row: rowIndex, column }; }} onMouseUp={() => finishDrag(rowIndex, column)}>
                 {header.toLowerCase().includes('trạng thái') ? <button type="button" disabled={readOnly}
                   onClick={() => { const statuses = ['Chưa bắt đầu', 'Đang thực hiện', 'Hoàn thành', 'Chờ duyệt']; update(statuses[(statuses.indexOf(cell) + 1) % statuses.length]); }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#EAEAEC] px-2.5 py-1 text-xs font-medium text-[var(--ui-text)]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#6E6E73]" />{cell || 'Chưa bắt đầu'}
-                </button> : <input aria-label={`Hàng ${rowIndex + 1}, cột ${column + 1}`} disabled={readOnly} value={cell} placeholder="..." onChange={event => update(event.target.value)} className="w-full bg-transparent outline-none" />}
+                  className={`inline-flex items-center gap-1.5 rounded-full bg-[#EAEAEC] px-2.5 py-1 text-xs font-medium text-[var(--ui-text)] ${!cell && templatePlaceholder ? 'print:hidden' : ''}`}>
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#6E6E73]" />
+                  {cell || (templatePlaceholder ? <span className="text-[var(--ui-tertiary)]">Chọn trạng thái…</span> : 'Chưa bắt đầu')}
+                </button> : <input aria-label={`Hàng ${rowIndex + 1}, cột ${column + 1}`} disabled={readOnly} value={cell}
+                  placeholder={placeholder}
+                  onChange={event => update(event.target.value)} className="w-full bg-transparent outline-none placeholder:text-[var(--ui-tertiary)]" />}
               </td>;
             })}
           </tr>)}

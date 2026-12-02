@@ -156,3 +156,54 @@ export function changeSpreadsheetColumns(sheet: SpreadsheetData, index: number, 
     return `${columnName(shifted)}${row + 1}`;
   });
 }
+
+/** Shifts cells horizontally within a single row when inserting or deleting one cell. */
+export function shiftSpreadsheetRowCell(
+  sheet: SpreadsheetData,
+  row: number,
+  column: number,
+  direction: 'right' | 'left',
+): SpreadsheetData {
+  if (row < 0 || row > sheet.rows.length || column < 0 || column >= sheet.headers.length) return sheet;
+  let next = sheet;
+  const currentRow = row === 0 ? next.headers : next.rows[row - 1];
+  if (direction === 'right' && (currentRow[next.headers.length - 1] ?? '') !== '') {
+    next = changeSpreadsheetColumns(next, next.headers.length);
+  }
+  const source = row === 0 ? next.headers : next.rows[row - 1];
+  const updated = next.headers.map((_, c) => {
+    if (c < column) return source[c] ?? '';
+    if (direction === 'right') return c === column ? '' : source[c - 1] ?? '';
+    return c === next.headers.length - 1 ? '' : source[c + 1] ?? '';
+  });
+  return row === 0
+    ? { ...next, headers: updated }
+    : { ...next, rows: next.rows.map((cells, i) => (i === row - 1 ? updated : cells)) };
+}
+
+/** Shifts cells vertically within a single column when inserting or deleting one cell. */
+export function shiftSpreadsheetColumnCell(
+  sheet: SpreadsheetData,
+  row: number,
+  column: number,
+  direction: 'down' | 'up',
+): SpreadsheetData {
+  if (row < 0 || row > sheet.rows.length || column < 0 || column >= sheet.headers.length) return sheet;
+  let next = sheet;
+  const lastRow = next.rows[next.rows.length - 1];
+  if (direction === 'down' && (lastRow?.[column] ?? '') !== '') {
+    next = changeSpreadsheetRows(next, next.rows.length);
+  }
+  const getCell = (r: number) => (r === 0 ? next.headers[column] : next.rows[r - 1]?.[column]) ?? '';
+  const totalRows = next.rows.length + 1;
+  const values = Array.from({ length: totalRows }, (_, r) => {
+    if (r < row) return getCell(r);
+    if (direction === 'down') return r === row ? '' : getCell(r - 1);
+    return r === totalRows - 1 ? '' : getCell(r + 1);
+  });
+  return {
+    ...next,
+    headers: next.headers.map((cell, c) => (c === column ? values[0] : cell)),
+    rows: next.rows.map((cells, i) => next.headers.map((_, c) => (c === column ? values[i + 1] : cells[c] ?? ''))),
+  };
+}

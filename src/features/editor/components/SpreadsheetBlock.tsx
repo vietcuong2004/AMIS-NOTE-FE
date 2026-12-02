@@ -3,6 +3,11 @@ import { createPortal } from 'react-dom';
 import { Plus, Trash2 } from 'lucide-react';
 import { spreadsheetText } from '@/mocks/excelTemplates';
 import { cellPosition, changeSpreadsheetColumns, changeSpreadsheetRows, columnName, setSpreadsheetCell, spreadsheetValue } from '../utils/spreadsheet';
+import {
+  SpreadsheetCellContextMenu,
+  type SpreadsheetCellClipboard,
+  type SpreadsheetCellContextTarget,
+} from './SpreadsheetCellContextMenu';
 import type { Block, BlockProperties, SpreadsheetData } from '@/types';
 
 const statusColors: Record<string, string> = {
@@ -13,7 +18,10 @@ const statusColors: Record<string, string> = {
 
 type SheetSelection = { axis: 'row' | 'column'; index: number; anchor: HTMLButtonElement; menuReady: boolean };
 
-export function SpreadsheetGrid({ sheet, compact = false, minRows = 0, onChange, activeCell, onActiveCell, workbook = false, filter = '', zoom = 100 }: {
+export function SpreadsheetGrid({
+  sheet, compact = false, minRows = 0, onChange, activeCell, onActiveCell, workbook = false, filter = '', zoom = 100,
+  cellClipboard: cellClipboardProp, onCellClipboardChange,
+}: {
   sheet: SpreadsheetData; compact?: boolean; minRows?: number;
   onChange?: (sheet: SpreadsheetData) => void;
   activeCell?: string;
@@ -21,12 +29,18 @@ export function SpreadsheetGrid({ sheet, compact = false, minRows = 0, onChange,
   workbook?: boolean;
   filter?: string;
   zoom?: number;
+  cellClipboard?: SpreadsheetCellClipboard | null;
+  onCellClipboardChange?: (entry: SpreadsheetCellClipboard) => void;
 }) {
   const table = useRef<HTMLTableElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<string | null>(null);
   const [editingCell, setEditingCell] = useState<string>();
   const [selection, setSelection] = useState<SheetSelection | null>(null);
+  const [cellMenu, setCellMenu] = useState<SpreadsheetCellContextTarget | null>(null);
+  const [internalClipboard, setInternalClipboard] = useState<SpreadsheetCellClipboard | null>(null);
+  const cellClipboard = cellClipboardProp !== undefined ? cellClipboardProp : internalClipboard;
+  const setCellClipboard = onCellClipboardChange ?? setInternalClipboard;
   const [menuPosition, setMenuPosition] = useState({ left: 0, top: 0 });
   const editable = !!onChange;
   const selectedRow = selection?.axis === 'row' ? selection.index : undefined;
@@ -154,6 +168,13 @@ export function SpreadsheetGrid({ sheet, compact = false, minRows = 0, onChange,
         return <Cell key={column} style={style} data-sheet-active={activeCell === coordinate || undefined} scope={rowIndex === 0 ? 'col' : undefined}
           tabIndex={workbook && !onChange ? 0 : undefined}
           onFocus={workbook && !onChange ? () => onActiveCell?.(coordinate) : undefined}
+          onContextMenu={onChange && !compact ? event => {
+            event.preventDefault();
+            event.stopPropagation();
+            setSelection(null);
+            onActiveCell?.(coordinate);
+            setCellMenu({ coordinate, row: rowIndex, column, x: event.clientX, y: event.clientY });
+          } : undefined}
           data-sheet-highlight={selectedRow === rowIndex ? 'row' : selectedColumn === column ? 'column' : undefined} className={rowIndex === 0
           ? 'bg-green-100 text-left font-semibold text-green-950' : 'text-[var(--ui-text)]'}>
           {onChange ? <>
@@ -223,6 +244,16 @@ export function SpreadsheetGrid({ sheet, compact = false, minRows = 0, onChange,
         <button type="button" className="sheet-action text-red-700" disabled={sheet.headers.length <= 1} onClick={removeColumn}><Trash2 aria-hidden="true" className="h-4 w-4" />Xóa cột</button>
       </>}
     </div>, document.body)}
+    {onChange && !compact && cellMenu && (
+      <SpreadsheetCellContextMenu
+        target={cellMenu}
+        sheet={sheet}
+        clipboard={cellClipboard}
+        onCopyToClipboard={setCellClipboard}
+        onUpdateSheet={next => onChange(next)}
+        onClose={() => setCellMenu(null)}
+      />
+    )}
   </div>;
 }
 

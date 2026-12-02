@@ -7,12 +7,14 @@ import { employeeName } from '@/features/sharing/components/EmployeePicker';
 
 function PreviewBlock({ block }: { block: Block }) {
   const props = block.properties;
-  if (['h1', 'h2', 'h3', 'h4'].includes(block.type)) return <p className={`font-semibold leading-snug ${block.type === 'h1' ? 'text-lg' : block.type === 'h2' ? 'text-base' : 'text-sm'}`}>{block.content}</p>;
+  const text = block.content || props?.placeholder;
+  const textTone = !block.content && props?.placeholder ? 'text-[var(--ui-tertiary)]' : '';
+  if (['h1', 'h2', 'h3', 'h4'].includes(block.type)) return <p className={`${textTone} font-semibold leading-snug ${block.type === 'h1' ? 'text-lg' : block.type === 'h2' ? 'text-base' : 'text-sm'}`}>{text}</p>;
   if (['bullet', 'numbered', 'checklist'].includes(block.type)) {
     const items = props?.listItems || [{ id: block.id, content: block.content, checked: props?.checked }];
     return <div className="space-y-1.5">{items.map((item, index) => <div key={item.id} className="flex gap-2" style={{ paddingLeft: `${Math.max(0, (item.level || 1) - 1) * 12}px` }}>
       {block.type === 'checklist' ? <span className={`mt-0.5 flex h-3 w-3 shrink-0 items-center justify-center rounded-sm border text-[9px] ${item.checked ? 'border-blue-500 bg-blue-500 text-white' : 'border-gray-400'}`}>{item.checked ? '✓' : ''}</span> : <span>{block.type === 'numbered' ? `${index + 1}.` : '•'}</span>}
-      <span className={item.checked ? 'text-gray-400 line-through' : ''}>{item.content || 'Nội dung công việc'}</span>
+      <span className={item.checked ? 'text-gray-400 line-through' : !item.content ? 'text-[var(--ui-tertiary)]' : ''}>{item.content || item.placeholder || props?.placeholder || 'Nội dung công việc'}</span>
     </div>)}</div>;
   }
   if (block.type === 'table') {
@@ -22,14 +24,18 @@ function PreviewBlock({ block }: { block: Block }) {
       <tbody>{data.rows.slice(0, 4).map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column} className="border-r border-t border-gray-200 px-1.5 py-1.5">{cell || '—'}</td>)}</tr>)}</tbody>
     </table></div>;
   }
-  if (block.type === 'callout') return <div className="flex gap-2 rounded bg-amber-50 p-3"><span>💡</span><span>{block.content || 'Ghi chú quan trọng cần lưu ý.'}</span></div>;
+  if (block.type === 'callout') return <div className="flex gap-2 rounded bg-amber-50 p-3"><span>💡</span><span className={textTone}>{text || 'Ghi chú quan trọng cần lưu ý.'}</span></div>;
   if (block.type === 'quote') return <p className="border-l-2 border-gray-400 pl-3 italic">{block.content}</p>;
   if (block.type === 'divider') return <hr className="border-gray-200" />;
-  if (block.type === 'meeting_info') return <div className="space-y-1 rounded border border-gray-200 p-2"><p className="font-semibold">Thông tin cuộc họp</p><p>{block.content}</p><p>{props?.meetingDate} · {props?.meetingTime}</p><p>{props?.meetingLocation}</p></div>;
+  if (block.type === 'meeting_info') return <div className="space-y-1 rounded border border-gray-200 p-2"><p className="font-semibold">Thông tin cuộc họp</p>
+    {text && <p className={textTone}>{text}</p>}
+    <p>{[props?.meetingDate || 'Nhập ngày họp…', props?.meetingTime || 'Nhập giờ họp…'].join(' · ')}</p>
+    <p>{props?.meetingLocation || 'Nhập địa điểm…'}</p>
+  </div>;
   if (block.type === 'meeting_attendees') return <div className="space-y-1"><p className="font-semibold">{block.content}</p>{props?.attendees?.map(person => <p key={person.name}>• {person.name} — {person.role}</p>)}</div>;
   if (block.type === 'meeting_agenda') return <div className="space-y-1">{props?.agenda?.map(item => <p key={item.id}>• {item.title} ({item.duration})</p>)}</div>;
   if (block.type === 'meeting_action_items') return <div className="space-y-1">{props?.actionItems?.map(item => <p key={item.id}>☐ {item.task} — {item.assignee}</p>)}</div>;
-  return <p className="whitespace-pre-wrap leading-relaxed">{block.content || 'Nhập nội dung tại đây…'}</p>;
+  return <p className={`whitespace-pre-wrap leading-relaxed ${textTone}`}>{text || 'Nhập nội dung tại đây…'}</p>;
 }
 
 export function SlashCommandPreview({ command }: { command: SlashCommand }) {

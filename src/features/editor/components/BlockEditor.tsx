@@ -24,7 +24,7 @@ import {
   X,
   Plus,
   Maximize2,
-  Minimize2,
+  ArrowLeft,
 } from 'lucide-react';
 import { Block, BlockProperties, BlockType, Document, EmployeeGroup, Folder, GroupAccess, ViewState } from '@/types';
 import { BlockItem } from './BlockItem';
@@ -66,6 +66,8 @@ interface BlockEditorProps {
   onNavigate?: (view: ViewState) => void;
   autoFocusTitle?: boolean;
   onAutoFocusTitleHandled?: () => void;
+  isFullscreen?: boolean;
+  onFullscreenChange?: (fullscreen: boolean) => void;
 }
 
 type PersonMention = NonNullable<BlockProperties['mention']>;
@@ -81,11 +83,14 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
   onNavigate,
   autoFocusTitle = false,
   onAutoFocusTitleHandled,
+  isFullscreen: isFullscreenProp,
+  onFullscreenChange,
 }) => {
   const [renameOpen, setRenameOpen] = useState(false);
   const [dismissedTemplates, setDismissedTemplates] = useState<string[]>([]);
   const [templateApplied, setTemplateApplied] = useState(false);
-  const [wideContent, setWideContent] = useState(true);
+  const [internalFullscreen, setInternalFullscreen] = useState(false);
+  const isFullscreen = isFullscreenProp ?? internalFullscreen;
   const [doc, setDoc] = useState<Document>(document);
 
   useLayoutEffect(() => {
@@ -97,7 +102,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
     if (input.parentElement) observer?.observe(input.parentElement);
     window.addEventListener('resize', resize);
     return () => { observer?.disconnect(); window.removeEventListener('resize', resize); };
-  }, [doc.title, wideContent]);
+  }, [doc.title, isFullscreen]);
 
   // Modals state
   const [shareOpen, setShareOpen] = useState(false);
@@ -999,12 +1004,38 @@ function getTextareaSelectionCoords(
     try { downloadSpreadsheet(first.sheet, doc.title, rest, first.name); }
     catch { onToast('Không thể tải xuống bảng tính.', 'error'); }
   };
+  const setFullscreen = useCallback((next: boolean) => {
+    if (next) setShowMoreMenu(false);
+    if (onFullscreenChange) {
+      onFullscreenChange(next);
+    } else {
+      setInternalFullscreen(next);
+    }
+  }, [onFullscreenChange]);
+
   return (
     <div className="flex-1 flex flex-col h-full print:h-auto bg-[var(--ui-surface)] overflow-hidden print:overflow-visible relative">
-      {/* Top Header Bar: Breadcrumbs on left, [Xem toàn màn hình] [Chia sẻ] [In] [•••] on right */}
-      <div className="no-print h-14 border-b border-[var(--ui-border)] px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-4 bg-[var(--ui-surface)] sticky top-0 z-30">
+      {isFullscreen ? (
+        <div
+          data-fullscreen-bar
+          className="no-print h-12 border-b border-[var(--ui-border)] px-3 sm:px-8 flex items-center justify-between gap-2 bg-[var(--ui-surface)] sticky top-0 z-30 shrink-0"
+        >
+          <button
+            type="button"
+            onClick={() => setFullscreen(false)}
+            aria-label="Quay lại chế độ vừa đọc"
+            title="Quay lại chế độ vừa đọc"
+            className="flex items-center gap-1.5 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-xs font-medium text-[var(--ui-text)] transition-colors hover:bg-[var(--ui-hover)] ios-interactive shadow-2xs cursor-pointer"
+          >
+            <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5 stroke-[1.75]" />
+            <span>Quay lại</span>
+          </button>
+        </div>
+      ) : (
+      /* Top Header Bar: Breadcrumbs on left, [Xem toàn màn hình] [Chia sẻ] [In] [•••] on right */
+      <div className="no-print h-14 border-b border-[var(--ui-border)] px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-4 bg-[var(--ui-surface)] sticky top-0 z-30 shrink-0">
         {/* Breadcrumb matching screenshot: "Ghi chép của tôi / Công việc / Kế hoạch tuần" */}
-        <div className="flex items-center gap-2 text-xs text-[var(--ui-muted)] min-w-0 font-medium">
+        <div className="flex items-center gap-2 text-xs text-[var(--ui-text)] min-w-0 font-medium">
           <button type="button" onClick={() => onNavigate?.({ type: doc.space === 'personal' ? 'private' : 'company' })} className="truncate hover:underline">
             {doc.space === 'personal' ? 'Ghi chép của tôi' : 'Tài liệu công ty'}
           </button>
@@ -1017,19 +1048,23 @@ function getTextareaSelectionCoords(
               <span className="text-[#C7C7CC]">/</span>
             </React.Fragment>
           ))}
-          <span className="truncate text-[var(--ui-text)] font-semibold">{displayTitle}</span>
+          <span className="truncate font-semibold">{displayTitle}</span>
         </div>
 
         {/* Action Buttons Toolbar: [Xem toàn màn hình] [Chia sẻ] [In] [•••] */}
         <div data-doc-header-actions className="flex items-center gap-2 shrink-0">
           <DocumentRolePill role={currentRole} />
-          {!mindMap && !spreadsheet && <button type="button" aria-label="Xem toàn màn hình" aria-pressed={wideContent}
-            onClick={() => setWideContent(previous => !previous)}
-            title={wideContent ? 'Thu hẹp nội dung cho dễ đọc' : 'Giãn nội dung theo chiều rộng màn hình'}
-            className="flex items-center gap-1.5 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-hover)] px-3 py-1.5 text-xs font-medium text-[var(--ui-text)] transition-colors hover:bg-[var(--ui-hover-strong)] cursor-pointer">
-            {wideContent ? <Maximize2 aria-hidden="true" className="h-3.5 w-3.5" /> : <Minimize2 aria-hidden="true" className="h-3.5 w-3.5" />}
-            <span>{wideContent ? 'Xem toàn màn hình' : 'Vừa đọc'}</span>
-          </button>}
+          <button
+            type="button"
+            aria-label="Xem toàn màn hình"
+            aria-pressed={false}
+            onClick={() => setFullscreen(true)}
+            title="Xem toàn màn hình"
+            className="flex items-center gap-1.5 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 py-1.5 text-xs font-medium text-[var(--ui-text)] transition-colors hover:bg-[var(--ui-hover)] ios-interactive shadow-2xs cursor-pointer"
+          >
+            <Maximize2 aria-hidden="true" className="h-3.5 w-3.5 stroke-[1.75]" />
+            <span>Xem toàn màn hình</span>
+          </button>
 
           {spreadsheet && <button type="button" aria-label="Tải xuống Excel" onClick={handleDownloadWorkbook}
             className="flex items-center gap-1.5 rounded-xl border border-[var(--ui-border)] px-3 py-1.5 text-xs font-medium text-[var(--ui-text)] hover:bg-[var(--ui-hover)]">
@@ -1088,6 +1123,7 @@ function getTextareaSelectionCoords(
           </div>
         </div>
       </div>
+      )}
 
       <div className="relative flex min-h-0 min-w-0 flex-1 print:block">
       {/* Editor Canvas */}
@@ -1108,12 +1144,12 @@ function getTextareaSelectionCoords(
         onWheel={(e) => {
           if (e.deltaY > 0) maybeExpandBottomSpace(e.currentTarget);
         }}
-        data-content-width={wideContent ? 'wide' : 'reading'}
+        data-content-width={isFullscreen ? 'fullscreen' : 'reading'}
         className="relative min-w-0 flex-1 overflow-y-auto print:overflow-visible px-[5%] print:px-0 pt-10 pb-8 print:py-0"
       >
         {selectionRectangle && <div aria-hidden="true" data-block-selection-marquee
           className="pointer-events-none absolute z-30 border border-blue-500/70 bg-blue-500/10 print:hidden" style={selectionRectangle} />}
-        <div className={`mx-auto w-full min-w-0 space-y-4 ${wideContent ? '' : 'max-w-2xl print:max-w-none'}`}>
+        <div className="mx-auto w-full min-w-0 space-y-4">
           {/* Document Title matching screenshot */}
           <div>
             <textarea

@@ -74,6 +74,7 @@ interface SidebarProps {
   onMoveFolder?: (folderId: string, targetParentId: string | null, targetSpace: SpaceType) => boolean | void;
   onToast?: (msg: string, type?: 'success' | 'info' | 'error') => void;
   onOpenQuickNote?: () => void;
+  showTourFolderTree?: boolean;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -106,6 +107,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onMoveFolder,
   onToast,
   onOpenQuickNote,
+  showTourFolderTree,
 }) => {
   const DEFAULT_SIDEBAR_WIDTH = 320;
   const MIN_SIDEBAR_WIDTH = 200;
@@ -169,6 +171,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const [personalExpanded, setPersonalExpanded] = useState(true);
   const [companyExpanded, setCompanyExpanded] = useState(true);
+  const showPersonalTree = personalExpanded || showTourFolderTree;
+  const showCompanyTree = companyExpanded || showTourFolderTree;
   const [templatesExpanded, setTemplatesExpanded] = useState(true);
   const [spaceTab, setSpaceTab] = useState<SpaceType>('personal');
   useEffect(() => {
@@ -670,7 +674,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-full ios-interactive ${
                   isNarrowHeader ? 'px-0' : 'py-2 px-1.5'
                 }`}
-                title="Tạo tài liệu" aria-keyshortcuts="Control+Alt+N"
+                data-onboarding-target="create-document" title="Tạo tài liệu" aria-keyshortcuts="Control+Alt+N"
               >
                 <SquarePen className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75] shrink-0" />
                 <span className={isNarrowHeader ? "sr-only" : "whitespace-nowrap"}>Tạo tài liệu</span>
@@ -695,7 +699,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-full ios-interactive ${
                   isNarrowHeader ? 'px-0' : 'py-2 px-1.5'
                 }`}
-                title="Tạo thư mục" aria-keyshortcuts="Control+Alt+F"
+                data-onboarding-target="create-folder" title="Tạo thư mục" aria-keyshortcuts="Control+Alt+F"
               >
                 <FolderPlus className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75] shrink-0" />
                 <span className={isNarrowHeader ? "sr-only" : "whitespace-nowrap"}>Tạo thư mục</span>
@@ -720,7 +724,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={`h-9 rounded-xl bg-[var(--ui-surface)] border border-[var(--ui-border)] hover:bg-[var(--ui-hover)] text-[var(--ui-text)] flex items-center justify-center ios-interactive cursor-pointer ${
                 isNarrowHeader ? 'flex-1 min-w-0' : 'w-9 shrink-0'
               }`}
-              title="Thao tác nhanh khác"
+              data-onboarding-target="quick-actions" title="Thao tác nhanh khác"
             >
               <MoreHorizontal className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75]" />
             </button>
@@ -790,7 +794,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <div className="sticky top-0 z-10 bg-[var(--ui-sidebar)] px-3 pt-4 pb-2 shrink-0">
-          <div role="tablist" aria-label="Khu vực ghi chú" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--ui-tab-track)]">
+          <div role="tablist" data-onboarding-target="workspace" aria-label="Khu vực ghi chú" className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--ui-tab-track)]">
             {(['personal', 'company'] as const).map(space => <button key={space} type="button"
               role="tab" id={`space-tab-${space}`} aria-controls={`space-panel-${space}`}
               aria-selected={spaceTab === space} tabIndex={spaceTab === space ? 0 : -1}
@@ -825,7 +829,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Section 1: GHI CHÉP CỦA TÔI */}
         <div
           role="tabpanel" id="space-panel-personal" aria-labelledby="space-tab-personal" hidden={spaceTab !== 'personal'}
-          data-space-panel="personal"
+          data-space-panel="personal" data-onboarding-target="folder-tree"
           onDragOver={(e) => {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
@@ -862,8 +866,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span>GHI CHÉP CỦA TÔI</span>
             </button>
             <div className="flex items-center gap-0.5">
-              <button type="button" onClick={() => setPersonalExpanded(!personalExpanded)} aria-label="Thu gọn hoặc mở Ghi chép của tôi" aria-expanded={personalExpanded} className="p-1 rounded-md hover:bg-[var(--ui-border)]">
-                {personalExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+              <button type="button" onClick={() => setPersonalExpanded(!personalExpanded)} aria-label="Thu gọn hoặc mở Ghi chép của tôi" aria-expanded={showPersonalTree} className="p-1 rounded-md hover:bg-[var(--ui-border)]">
+                {showPersonalTree ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
               </button>
               <SpaceCreateMenu title="Tạo ghi chú mới"
                 onCreateDocument={() => createRootDocument('personal')}
@@ -902,7 +906,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
 
-          {personalExpanded && (
+          {showPersonalTree && (
             <div className="space-y-0.5 mt-1">
               {personalRootDocs.map((doc) => renderDocumentItem(doc, null))}
 
@@ -914,7 +918,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Section 2: TÀI LIỆU CÔNG TY */}
         <div
           role="tabpanel" id="space-panel-company" aria-labelledby="space-tab-company" hidden={spaceTab !== 'company'}
-          data-space-panel="company"
+          data-space-panel="company" data-onboarding-target="folder-tree"
           onDragOver={(e) => {
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
@@ -947,8 +951,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span>TÀI LIỆU CÔNG TY</span>
             </button>
             <div className="flex items-center gap-0.5">
-              <button type="button" onClick={() => setCompanyExpanded(!companyExpanded)} aria-label="Thu gọn hoặc mở tài liệu công ty" aria-expanded={companyExpanded} className="p-1 rounded-md hover:bg-[var(--ui-border)]">
-                {companyExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+              <button type="button" onClick={() => setCompanyExpanded(!companyExpanded)} aria-label="Thu gọn hoặc mở tài liệu công ty" aria-expanded={showCompanyTree} className="p-1 rounded-md hover:bg-[var(--ui-border)]">
+                {showCompanyTree ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
               </button>
               <SpaceCreateMenu title="Tạo tài liệu công ty mới"
                 onCreateDocument={() => createRootDocument('company')}
@@ -987,7 +991,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
 
-          {companyExpanded && (
+          {showCompanyTree && (
             <div className="space-y-0.5 mt-1">
               {companyRootDocs.map((doc) => renderDocumentItem(doc, null))}
 

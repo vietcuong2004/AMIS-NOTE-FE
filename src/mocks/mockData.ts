@@ -126,6 +126,23 @@ function createFolderMockDocument(input: {
   };
 }
 
+function templateHint(id: string, type: BlockType, placeholder: string, properties: Block['properties'] = {}): Block {
+  return { id, type, content: '', properties: { ...properties, placeholder } };
+}
+
+function templateList(id: string, type: 'bullet' | 'checklist', hints: string[]): Block {
+  return {
+    id, type, content: '',
+    properties: { listItems: hints.map((placeholder, index) => ({ id: `${id}_${index}`, content: '', placeholder })) },
+  };
+}
+
+function templateTable(id: string, headers: string[], rowCount: number): Block {
+  return templateHint(id, 'table', 'Nhập nội dung…', {
+    tableData: { headers, rows: Array.from({ length: rowCount }, () => headers.map(() => '')) },
+  });
+}
+
 export const TEMPLATES = [
   {
     id: 'tpl_personal_note',
@@ -137,48 +154,26 @@ export const TEMPLATES = [
     tags: ['Cá nhân', 'Ý tưởng', 'Ghi chú nhanh'],
     createBlocks: (): Block[] => [
       { id: 'b_t1_1', type: 'h1', content: 'Ghi chú & Kế hoạch cá nhân' },
-      { id: 'b_t1_2', type: 'paragraph', content: 'Dành vài phút đầu ngày để xác định điều quan trọng, ghi lại suy nghĩ và lên kế hoạch hành động. Cuối ngày, nhìn lại kết quả để chuẩn bị tốt hơn cho ngày mai.' },
+      templateHint('b_t1_2', 'paragraph', 'Ghi lại điều bạn muốn tập trung trong ngày…'),
       { id: 'b_t1_3', type: 'h2', content: '1. Mục tiêu hôm nay' },
-      { id: 'b_t1_4', type: 'paragraph', content: 'Ưu tiên hoàn thành những công việc tạo ra giá trị rõ ràng, dành thời gian tập trung và chủ động trao đổi khi gặp vướng mắc.' },
-      { id: 'b_t1_5', type: 'bullet', content: '', properties: { listItems: [
-        { id: 'personal_goal_1', content: 'Hoàn thiện bản nháp công việc quan trọng nhất trước buổi trưa.', level: 1 },
-        { id: 'personal_goal_2', content: 'Chốt các vấn đề còn mở với đồng nghiệp để tránh chậm tiến độ.', level: 1 },
-        { id: 'personal_goal_3', content: 'Dành 30 phút học thêm một kỹ năng phục vụ công việc.', level: 1 },
-      ] } },
+      templateHint('b_t1_4', 'paragraph', 'Bạn muốn đạt được điều gì hôm nay?'),
+      templateList('b_t1_5', 'bullet', ['Nhập mục tiêu chính…', 'Nhập mục tiêu tiếp theo…', 'Nhập mục tiêu bổ sung…']),
       { id: 'b_t1_6', type: 'h2', content: '2. Việc cần làm' },
-      { id: 'b_t1_7', type: 'checklist', content: '', properties: { listItems: [
-        { id: 'personal_task_1', content: 'Xem lịch làm việc và chọn 3 ưu tiên trong ngày.', checked: true },
-        { id: 'personal_task_2', content: 'Kiểm tra hộp thư và phản hồi các yêu cầu cần xử lý sớm.', checked: false },
-        { id: 'personal_task_3', content: 'Hoàn thiện tài liệu đang phụ trách và gửi lấy ý kiến.', checked: false },
-        { id: 'personal_task_4', content: 'Trao đổi với nhóm về những điểm cần làm rõ.', checked: false },
-        { id: 'personal_task_5', content: 'Cập nhật tiến độ và chuẩn bị công việc cho ngày mai.', checked: false },
-      ] } },
+      templateList('b_t1_7', 'checklist', [1, 2, 3, 4, 5].map(index => `Nhập việc cần làm ${index}…`)),
       { id: 'b_t1_8', type: 'h2', content: '3. Ghi chép trong ngày' },
-      { id: 'b_t1_9', type: 'h3', content: 'Buổi sáng — Tập trung vào việc quan trọng' },
-      { id: 'b_t1_10', type: 'paragraph', content: 'Đã rà soát yêu cầu và chia công việc thành các bước nhỏ. Phần cần ưu tiên là làm rõ kết quả mong đợi trước khi bắt tay thực hiện; những chi tiết chưa thống nhất được ghi lại để trao đổi với nhóm.' },
-      { id: 'b_t1_11', type: 'h3', content: 'Buổi chiều — Trao đổi và hoàn thiện' },
-      { id: 'b_t1_12', type: 'paragraph', content: 'Tổng hợp phản hồi, cập nhật bản nháp và kiểm tra lại các đầu việc còn thiếu. Với những nội dung cần thêm thông tin, ghi rõ người phụ trách và thời điểm cần phản hồi để tiện theo dõi.' },
+      { id: 'b_t1_9', type: 'h3', content: 'Buổi sáng' },
+      templateHint('b_t1_10', 'paragraph', 'Ghi lại những điều đáng chú ý trong buổi sáng…'),
+      { id: 'b_t1_11', type: 'h3', content: 'Buổi chiều' },
+      templateHint('b_t1_12', 'paragraph', 'Ghi lại những điều đáng chú ý trong buổi chiều…'),
       { id: 'b_t1_13', type: 'h2', content: '4. Ý tưởng & Cảm hứng' },
-      { id: 'b_t1_14', type: 'bullet', content: '', properties: { listItems: [
-        { id: 'personal_idea_1', content: 'Tạo một checklist chung cho những công việc lặp lại hằng tuần.', level: 1 },
-        { id: 'personal_idea_2', content: 'Gom các câu hỏi thường gặp vào một tài liệu ngắn để dễ tra cứu.', level: 1 },
-        { id: 'personal_idea_3', content: 'Thử chia thời gian tập trung thành từng phiên 25 phút và nghỉ ngắn giữa các phiên.', level: 1 },
-      ] } },
-      { id: 'b_t1_15', type: 'callout', content: 'Ghi lại ý tưởng ngay khi xuất hiện. Chưa cần hoàn hảo, chỉ cần đủ rõ để có thể quay lại phát triển sau.', properties: { calloutIcon: '💡' } },
+      templateList('b_t1_14', 'bullet', ['Ghi lại một ý tưởng…', 'Ghi điều đã gợi ra ý tưởng…', 'Ghi bước có thể thử tiếp theo…']),
+      templateHint('b_t1_15', 'callout', 'Ghi nhanh một ý tưởng bạn muốn phát triển…', { calloutIcon: '💡' }),
       { id: 'b_t1_16', type: 'h2', content: '5. Những việc cần theo dõi' },
-      { id: 'b_t1_17', type: 'bullet', content: '', properties: { listItems: [
-        { id: 'personal_followup_1', content: 'Chờ phản hồi cho bản nháp đã gửi và tổng hợp các điểm cần chỉnh sửa.', level: 1 },
-        { id: 'personal_followup_2', content: 'Xác nhận lại thời hạn của công việc phát sinh trước khi đưa vào kế hoạch.', level: 1 },
-        { id: 'personal_followup_3', content: 'Lưu các tài liệu tham khảo vào đúng thư mục để dễ tìm lại.', level: 1 },
-      ] } },
+      templateList('b_t1_17', 'bullet', [1, 2, 3].map(index => `Nhập việc cần theo dõi ${index}…`)),
       { id: 'b_t1_18', type: 'h2', content: '6. Tổng kết cuối ngày' },
-      { id: 'b_t1_19', type: 'paragraph', content: 'Điều làm tốt: đã xác định rõ ưu tiên và chủ động ghi lại các vấn đề cần trao đổi. Điều cần cải thiện: hạn chế chuyển đổi giữa nhiều việc và dành thời gian kiểm tra kết quả trước khi kết thúc.' },
+      templateHint('b_t1_19', 'paragraph', 'Điều gì đã làm tốt? Bạn muốn cải thiện điều gì?'),
       { id: 'b_t1_20', type: 'h3', content: 'Chuẩn bị cho ngày mai' },
-      { id: 'b_t1_21', type: 'checklist', content: '', properties: { listItems: [
-        { id: 'personal_tomorrow_1', content: 'Chọn công việc quan trọng nhất để bắt đầu ngày mới.', checked: false },
-        { id: 'personal_tomorrow_2', content: 'Chuẩn bị tài liệu và câu hỏi cho các buổi trao đổi sắp tới.', checked: false },
-        { id: 'personal_tomorrow_3', content: 'Sắp xếp lại ghi chú, đóng các đầu việc đã hoàn thành.', checked: false },
-      ] } },
+      templateList('b_t1_21', 'checklist', ['Nhập việc ưu tiên cho ngày mai…', 'Ghi tài liệu hoặc câu hỏi cần chuẩn bị…', 'Ghi việc còn lại cần chuyển sang ngày mai…']),
     ],
   },
   {
@@ -190,74 +185,17 @@ export const TEMPLATES = [
     icon: '📋',
     tags: ['Biên bản họp', 'Nội bộ', 'Theo dõi'],
     createBlocks: (): Block[] => [
-      {
-        id: 'b_t2_1',
-        type: 'meeting_info',
-        content: 'Chủ đề: Cuộc họp định kỳ thảo luận tiến độ công việc',
-        properties: {
-          meetingDate: formatDateTime(new Date()),
-          meetingTime: '10:00 - 11:30',
-          meetingLocation: 'Phòng họp chính & Online',
-          meetingLink: 'https://meet.google.com/internal-sync',
-        },
-      },
-      {
-        id: 'b_t2_2',
-        type: 'meeting_attendees',
-        content: 'Thành phần tham dự',
-        properties: {
-          attendees: [
-            { name: 'Nguyễn Văn Minh', role: 'Chủ trì cuộc họp', status: 'present' },
-            { name: 'Trần Thị Thu Hà', role: 'Thành viên tham dự', status: 'present' },
-            { name: 'Phạm Quỳnh Anh', role: 'Thư ký cuộc họp', status: 'present' },
-          ],
-        },
-      },
+      templateHint('b_t2_title', 'h1', 'Nhập chủ đề cuộc họp…'),
+      { id: 'b_t2_1', type: 'meeting_info', content: '',
+        properties: { meetingDate: '', meetingTime: '', meetingLocation: '', meetingLink: '' } },
+      { id: 'b_t2_2', type: 'h2', content: 'Thành phần tham dự' },
+      templateTable('b_t2_attendees', ['Họ và tên', 'Vai trò'], 2),
       { id: 'b_t2_3', type: 'h2', content: '1. Chương trình cuộc họp' },
-      {
-        id: 'b_t2_4',
-        type: 'meeting_agenda',
-        content: 'Nội dung chi tiết',
-        properties: {
-          agenda: [
-            { id: 'ag_tpl_1', title: 'Báo cáo tổng kết tuần vừa qua', duration: '15 phút', speaker: 'Quỳnh Anh' },
-            { id: 'ag_tpl_2', title: 'Thảo luận các vướng mắc và giải pháp tháo gỡ', duration: '30 phút', speaker: 'Cả nhóm' },
-          ],
-        },
-      },
+      templateTable('b_t2_4', ['Nội dung', 'Thời lượng', 'Người trình bày'], 2),
       { id: 'b_t2_5', type: 'h2', content: '2. Kết luận cuộc họp' },
-      {
-        id: 'b_t2_6',
-        type: 'callout',
-        content: 'Các bên thống nhất giải pháp và kế hoạch triển khai cho tuần tới mà không có ý kiến phản đối.',
-        properties: { calloutType: 'success' },
-      },
-      { id: 'b_t2_7', type: 'h2', content: '3. Đầu việc phân công (Action Items)' },
-      {
-        id: 'b_t2_8',
-        type: 'meeting_action_items',
-        content: 'Nhiệm vụ cụ thể sau cuộc họp',
-        properties: {
-          actionItems: [
-            {
-              id: 'act_tpl_1',
-              task: 'Soạn thảo tài liệu hướng dẫn và gửi cho các bên liên quan',
-              assignee: 'Phạm Quỳnh Anh',
-              dueDate: 'Hết ngày mai',
-              completed: false,
-              priority: 'high',
-            },
-            {
-              id: 'act_tpl_2',
-              task: 'Cập nhật lại trạng thái trên hệ thống quản lý dự án',
-              assignee: 'Trần Thị Thu Hà',
-              dueDate: 'Cuối tuần',
-              completed: false,
-              priority: 'medium',
-            },
-          ],
-        },
-      },
+      templateHint('b_t2_6', 'callout', 'Ghi lại các quyết định và nội dung đã thống nhất…', { calloutType: 'success' }),
+      { id: 'b_t2_7', type: 'h2', content: '3. Đầu việc phân công' },
+      templateTable('b_t2_8', ['Đầu việc', 'Người phụ trách', 'Hạn hoàn thành', 'Trạng thái'], 2),
     ],
   },
   {
@@ -269,27 +207,13 @@ export const TEMPLATES = [
     icon: '🎯',
     tags: ['Kế hoạch', 'Dự án', 'Mục tiêu'],
     createBlocks: (): Block[] => [
-      { id: 'b_t3_1', type: 'h1', content: 'Kế hoạch triển khai dự án' },
-      { id: 'b_t3_2', type: 'callout', content: 'Bản kế hoạch tổng thể nhằm đạt được mục tiêu quý với sự phối hợp liên phòng ban.', properties: { calloutType: 'info' } },
+      templateHint('b_t3_1', 'h1', 'Nhập tên kế hoạch hoặc dự án…'),
+      templateHint('b_t3_2', 'callout', 'Mô tả mục tiêu và phạm vi của kế hoạch…', { calloutType: 'info' }),
       { id: 'b_t3_3', type: 'h2', content: '1. Bảng phân kỳ giai đoạn' },
-      {
-        id: 'b_t3_4',
-        type: 'table',
-        content: 'Tiến độ phân kỳ',
-        properties: {
-          tableData: {
-            headers: ['Giai đoạn', 'Nội dung triển khai', 'Thời gian', 'Người phụ trách', 'Trạng thái'],
-            rows: [
-              ['Giai đoạn 1', 'Nghiên cứu & Khảo sát yêu cầu', 'Tuần 1 - 2', 'Minh Nguyễn', 'Hoàn tất'],
-              ['Giai đoạn 2', 'Thiết kế nguyên mẫu & Kiểm thử', 'Tuần 3 - 4', 'Nam Lê', 'Đang làm'],
-              ['Giai đoạn 3', 'Phát hành chính thức & Đào tạo', 'Tuần 5', 'Quỳnh Anh', 'Chờ xử lý'],
-            ],
-          },
-        },
-      },
+      templateTable('b_t3_4', ['Giai đoạn', 'Nội dung triển khai', 'Thời gian', 'Người phụ trách', 'Trạng thái'], 3),
       { id: 'b_t3_5', type: 'h2', content: '2. Các tiêu chí nghiệm thu' },
-      { id: 'b_t3_6', type: 'checklist', content: 'Hoàn thiện tài liệu kiến trúc', properties: { checked: true } },
-      { id: 'b_t3_7', type: 'checklist', content: 'Đạt kiểm thử bảo mật & an toàn dữ liệu', properties: { checked: false } },
+      templateHint('b_t3_6', 'checklist', 'Nhập tiêu chí nghiệm thu…'),
+      templateHint('b_t3_7', 'checklist', 'Nhập tiêu chí tiếp theo…'),
     ],
   },
   {
@@ -302,27 +226,18 @@ export const TEMPLATES = [
     tags: ['Kế hoạch', 'Công việc', 'Theo tuần'],
     createBlocks: (): Block[] => [
       { id: 'b_week_1', type: 'h1', content: 'Kế hoạch tuần' },
-      { id: 'b_week_2', type: 'paragraph', content: 'Tuần: … / … / … đến … / … / …' },
+      templateHint('b_week_2', 'paragraph', 'Nhập khoảng thời gian của tuần…'),
       { id: 'b_week_3', type: 'h2', content: 'Mục tiêu tuần này' },
-      { id: 'b_week_4', type: 'checklist', content: 'Mục tiêu ưu tiên 1', properties: { checked: false } },
-      { id: 'b_week_5', type: 'checklist', content: 'Mục tiêu ưu tiên 2', properties: { checked: false } },
+      templateHint('b_week_4', 'checklist', 'Nhập mục tiêu ưu tiên…'),
+      templateHint('b_week_5', 'checklist', 'Nhập mục tiêu tiếp theo…'),
       { id: 'b_week_6', type: 'h2', content: 'Công việc chính' },
-      { id: 'b_week_7', type: 'table', content: '', properties: { tableData: {
-        headers: ['Ngày', 'Công việc', 'Kết quả mong đợi', 'Trạng thái'],
-        rows: [
-          ['Thứ Hai', '', '', 'Chưa bắt đầu'],
-          ['Thứ Ba', '', '', 'Chưa bắt đầu'],
-          ['Thứ Tư', '', '', 'Chưa bắt đầu'],
-          ['Thứ Năm', '', '', 'Chưa bắt đầu'],
-          ['Thứ Sáu', '', '', 'Chưa bắt đầu'],
-        ],
-      } } },
+      templateTable('b_week_7', ['Ngày', 'Công việc', 'Kết quả mong đợi', 'Trạng thái'], 5),
       { id: 'b_week_8', type: 'h2', content: 'Vướng mắc và hỗ trợ cần thiết' },
-      { id: 'b_week_9', type: 'paragraph', content: '' },
+      templateHint('b_week_9', 'paragraph', 'Ghi lại vướng mắc và đề xuất hỗ trợ…'),
       { id: 'b_week_10', type: 'h2', content: 'Tổng kết cuối tuần' },
-      { id: 'b_week_11', type: 'bullet', content: 'Kết quả đạt được:' },
-      { id: 'b_week_12', type: 'bullet', content: 'Việc cần chuyển sang tuần sau:' },
-      { id: 'b_week_13', type: 'bullet', content: 'Điều cần cải thiện:' },
+      templateHint('b_week_11', 'bullet', 'Ghi kết quả đạt được…'),
+      templateHint('b_week_12', 'bullet', 'Ghi việc cần chuyển sang tuần sau…'),
+      templateHint('b_week_13', 'bullet', 'Ghi điều cần cải thiện…'),
     ],
   },
   {
@@ -334,23 +249,86 @@ export const TEMPLATES = [
     icon: '📚',
     tags: ['Tài liệu công ty', 'Quy trình', 'Hướng dẫn'],
     createBlocks: (): Block[] => [
-      { id: 'b_t4_1', type: 'h1', content: 'Cẩm nang & Quy trình vận hành chuẩn (SOP)' },
-      { id: 'b_t4_2', type: 'paragraph', content: 'Tài liệu này quy định các bước chuẩn hóa nhằm nâng cao hiệu suất làm việc nhóm và bảo toàn tri thức tổ chức.' },
+      templateHint('b_t4_1', 'h1', 'Nhập tên tài liệu hoặc quy trình…'),
+      templateHint('b_t4_2', 'paragraph', 'Mô tả mục đích và phạm vi áp dụng…'),
       { id: 'b_t4_3', type: 'divider', content: '' },
       { id: 'b_t4_4', type: 'h2', content: '1. Quy định chung' },
-      { id: 'b_t4_5', type: 'bullet', content: 'Mọi tài liệu quan trọng phải được lưu trữ đúng thư mục phòng ban tương ứng.' },
-      { id: 'b_t4_6', type: 'bullet', content: 'Tài liệu phải được gắn thẻ (tag) rõ ràng để thuận tiện cho việc tra cứu trên Thư viện.' },
+      templateHint('b_t4_5', 'bullet', 'Nhập một quy định hoặc bước thực hiện…'),
+      templateHint('b_t4_6', 'bullet', 'Nhập nội dung tiếp theo…'),
       { id: 'b_t4_7', type: 'h2', content: '2. Các câu hỏi thường gặp (FAQ)' },
-      {
-        id: 'b_t4_8',
-        type: 'toggle',
-        content: 'Làm thế nào để yêu cầu cấp quyền Chỉnh sửa cho tài liệu?',
-        properties: {
-          open: false,
-          caption: 'Nhấn vào nút Chia sẻ ở góc trên bên phải của tài liệu và chọn người dùng cần cấp quyền.',
-        },
-      },
+      templateHint('b_t4_8', 'toggle', 'Nhập câu hỏi thường gặp…', { open: false }),
     ],
+  },
+];
+
+const createSampleMeetingBlocks = (): Block[] => [
+  {
+    id: 'b_t2_1',
+    type: 'meeting_info',
+    content: 'Chủ đề: Cuộc họp định kỳ thảo luận tiến độ công việc',
+    properties: {
+      meetingDate: formatDateTime(new Date()),
+      meetingTime: '10:00 - 11:30',
+      meetingLocation: 'Phòng họp chính & Online',
+      meetingLink: 'https://meet.google.com/internal-sync',
+    },
+  },
+  {
+    id: 'b_t2_2',
+    type: 'meeting_attendees',
+    content: 'Thành phần tham dự',
+    properties: {
+      attendees: [
+        { name: 'Nguyễn Văn Minh', role: 'Chủ trì cuộc họp', status: 'present' },
+        { name: 'Trần Thị Thu Hà', role: 'Thành viên tham dự', status: 'present' },
+        { name: 'Phạm Quỳnh Anh', role: 'Thư ký cuộc họp', status: 'present' },
+      ],
+    },
+  },
+  { id: 'b_t2_3', type: 'h2', content: '1. Chương trình cuộc họp' },
+  {
+    id: 'b_t2_4',
+    type: 'meeting_agenda',
+    content: 'Nội dung chi tiết',
+    properties: {
+      agenda: [
+        { id: 'ag_tpl_1', title: 'Báo cáo tổng kết tuần vừa qua', duration: '15 phút', speaker: 'Quỳnh Anh' },
+        { id: 'ag_tpl_2', title: 'Thảo luận các vướng mắc và giải pháp tháo gỡ', duration: '30 phút', speaker: 'Cả nhóm' },
+      ],
+    },
+  },
+  { id: 'b_t2_5', type: 'h2', content: '2. Kết luận cuộc họp' },
+  {
+    id: 'b_t2_6',
+    type: 'callout',
+    content: 'Các bên thống nhất giải pháp và kế hoạch triển khai cho tuần tới mà không có ý kiến phản đối.',
+    properties: { calloutType: 'success' },
+  },
+  { id: 'b_t2_7', type: 'h2', content: '3. Đầu việc phân công (Action Items)' },
+  {
+    id: 'b_t2_8',
+    type: 'meeting_action_items',
+    content: 'Nhiệm vụ cụ thể sau cuộc họp',
+    properties: {
+      actionItems: [
+        {
+          id: 'act_tpl_1',
+          task: 'Soạn thảo tài liệu hướng dẫn và gửi cho các bên liên quan',
+          assignee: 'Phạm Quỳnh Anh',
+          dueDate: 'Hết ngày mai',
+          completed: false,
+          priority: 'high',
+        },
+        {
+          id: 'act_tpl_2',
+          task: 'Cập nhật lại trạng thái trên hệ thống quản lý dự án',
+          assignee: 'Trần Thị Thu Hà',
+          dueDate: 'Cuối tuần',
+          completed: false,
+          priority: 'medium',
+        },
+      ],
+    },
   },
 ];
 
@@ -392,7 +370,7 @@ const mockDocuments: Document[] = [
     isTrash: false,
     createdAt: new Date(NOW - 10 * 60 * 1000).toISOString(),
     updatedAt: new Date(NOW - 5 * 60 * 1000).toISOString(),
-    blocks: TEMPLATES.find(template => template.id === 'tpl_meeting_minutes')!.createBlocks()
+    blocks: createSampleMeetingBlocks()
       .map(block => ({ ...block, id: `personal_minutes_${block.id}` })),
   },
   {

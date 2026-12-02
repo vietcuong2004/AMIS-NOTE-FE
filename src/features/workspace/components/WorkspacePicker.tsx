@@ -26,7 +26,7 @@ export function WorkspacePicker({ space, iconOnly, onChange }: { space: SpaceTyp
   const close = () => { setOpen(false); trigger.current?.focus(); };
 
   return <div ref={root} className="relative h-9 flex-1 min-w-0">
-    <button ref={trigger} type="button" role="combobox" aria-label="Không gian tài liệu" aria-haspopup="listbox"
+    <button ref={trigger} type="button" role="combobox" data-onboarding-target="workspace" aria-label="Không gian tài liệu" aria-haspopup="listbox"
       aria-expanded={open} aria-controls={id} aria-valuetext={current.label} data-space={space} title={current.label}
       onClick={() => setOpen(value => !value)} onKeyDown={event => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true); }

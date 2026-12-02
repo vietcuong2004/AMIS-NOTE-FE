@@ -42,6 +42,8 @@ import { SpotlightSearchModal } from '@/features/search/components/SpotlightSear
 import { ImportDocumentModal } from '@/features/import/components/ImportDocumentModal';
 import { QuickNoteModal } from '@/features/quick-notes/components/QuickNoteModal';
 import { getQuickNoteDisplayTitle } from '@/features/quick-notes/utils/quickNotes';
+import { OnboardingTour } from '@/features/onboarding/OnboardingTour';
+import { useOnboardingTour } from '@/features/onboarding/useOnboardingTour';
 import { AppPages } from './AppPages';
 import { useAppRouter } from './router/useAppRouter';
 import { useTheme } from './providers/theme/useTheme';
@@ -56,7 +58,10 @@ export default function App() {
   const [folders, setFolders] = useState<Folder[]>(getStoredFolders);
   const { view: viewState, navigate } = useAppRouter();
   const { theme, setTheme } = useTheme();
+  const tour = useOnboardingTour();
+  const tourActive = tour.phase !== null;
   const [currentRole, setCurrentRole] = useState<UserRole>('owner');
+  const [isDocumentFullscreen, setIsDocumentFullscreen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
     try {
@@ -107,8 +112,10 @@ export default function App() {
   // Global Ctrl+K / Cmd+K and Ctrl+/ / Cmd+/ listeners
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (tourActive) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setIsDocumentFullscreen(false);
         setIsSpotlightOpen((prev) => !prev);
       } else if ((e.ctrlKey || e.metaKey) && (e.key === '/' || e.code === 'Slash')) {
         if (!quickNoteOpenRef.current) {
@@ -119,7 +126,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [tourActive]);
 
   const handleSaveQuickNoteToWorkspace = (note: QuickNote) => {
     const now = new Date().toISOString();
@@ -491,7 +498,7 @@ export default function App() {
 
   useEffect(() => {
     const createWithShortcut = (event: KeyboardEvent) => {
-      if (moveModalDoc || !event.ctrlKey || !event.altKey || event.metaKey || event.getModifierState('AltGraph') || event.isComposing || event.repeat || event.shiftKey || !['n', 'f'].includes(event.key.toLowerCase())) return;
+      if (tourActive || moveModalDoc || !event.ctrlKey || !event.altKey || event.metaKey || event.getModifierState('AltGraph') || event.isComposing || event.repeat || event.shiftKey || !['n', 'f'].includes(event.key.toLowerCase())) return;
       event.preventDefault();
       event.stopPropagation();
       const currentFolder = viewState.type === 'folder' ? folders.find(folder => folder.id === viewState.folderId) : undefined;
@@ -505,7 +512,7 @@ export default function App() {
     };
     window.addEventListener('keydown', createWithShortcut, true);
     return () => window.removeEventListener('keydown', createWithShortcut, true);
-  }, [viewState, folders, documents, moveModalDoc, handleCreateDocument, handleCreateFolder]);
+  }, [viewState, folders, documents, moveModalDoc, handleCreateDocument, handleCreateFolder, tourActive]);
 
   const handleOpenEditFolder = (folder: Folder) => {
     setFolderModalState({ isOpen: true, defaultSpace: folder.space, folderToEdit: folder });
@@ -542,6 +549,11 @@ export default function App() {
     viewState.type === 'document'
       ? documents.find((d) => d.id === viewState.documentId && !d.isTrash)
       : null;
+  const activeDocId = activeDocument?.id ?? null;
+
+  useEffect(() => {
+    setIsDocumentFullscreen(false);
+  }, [activeDocId]);
 
   const searchFolder = folders.find(folder => folder.id === (viewState.type === 'folder' ? viewState.folderId : activeDocument?.folderId));
   const searchScope = searchFolder ? { space: searchFolder.space, folderId: searchFolder.id }
@@ -549,71 +561,82 @@ export default function App() {
     : viewState.type === 'search' ? viewState.scope
     : activeDocument ? { space: activeDocument.space } : undefined;
 
+  const tourTarget = tour.step?.target;
+  const tourNeedsSidebar = tourTarget && tourTarget !== 'search';
+  const isFullscreen = Boolean(activeDocument && isDocumentFullscreen && !tourActive);
+
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden print:h-auto print:overflow-visible bg-[var(--ui-surface)] text-[var(--ui-text)] select-none font-sans">
+    <div data-onboarding-current-target={tourTarget}
+      className="flex flex-col h-screen w-screen overflow-hidden print:h-auto print:overflow-visible bg-[var(--ui-surface)] text-[var(--ui-text)] select-none font-sans">
       {/* Full-width Top Header (Navbar) matching MISA AMIS GHI CHÉP */}
-      <Header
-        theme={theme}
-        onThemeChange={setTheme}
-        sidebarVariant={useSidebar2 ? 2 : 1}
-        onSidebarVariantChange={variant => {
-          memoryStorage.setItem('misa_sidebar_variant', String(variant));
-          setUseSidebar2(variant === 2);
-          setSidebarWidth(variant === 2 ? SIDEBAR2_DEFAULT_WIDTH : SIDEBAR_DEFAULT_WIDTH);
-        }}
-        search={<SpotlightSearchModal
-          isOpen={isSpotlightOpen}
-          onOpen={() => setIsSpotlightOpen(true)}
-          onClose={() => setIsSpotlightOpen(false)}
-          documents={documents}
-          folders={folders}
-          currentScope={searchScope}
-          onNavigate={navigate}
-        />}
-        onOpenChat={() => setChatModalOpen(true)}
-        onNavigateHome={() => navigate({ type: 'space_root', space: 'personal' })}
-      />
+      <div hidden={isFullscreen} className={isFullscreen ? 'hidden' : 'contents'}>
+        <Header
+          theme={theme}
+          onThemeChange={setTheme}
+          sidebarVariant={useSidebar2 ? 2 : 1}
+          onSidebarVariantChange={variant => {
+            memoryStorage.setItem('misa_sidebar_variant', String(variant));
+            setUseSidebar2(variant === 2);
+            setSidebarWidth(variant === 2 ? SIDEBAR2_DEFAULT_WIDTH : SIDEBAR_DEFAULT_WIDTH);
+          }}
+          search={<SpotlightSearchModal
+            isOpen={isSpotlightOpen}
+            onOpen={() => setIsSpotlightOpen(true)}
+            onClose={() => setIsSpotlightOpen(false)}
+            documents={documents}
+            folders={folders}
+            currentScope={searchScope}
+            onNavigate={navigate}
+          />}
+          onOpenChat={() => setChatModalOpen(true)}
+          onOpenTour={tour.open}
+          onNavigateHome={() => navigate({ type: 'space_root', space: 'personal' })}
+        />
+      </div>
 
       {/* Main Workspace below header */}
       <div className="flex-1 flex overflow-hidden print:overflow-visible relative">
         {/* Sidebar matching screenshot */}
-      <ActiveSidebar
-        documents={documents}
-        folders={folders}
-        viewState={viewState}
-        currentRole={currentRole}
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
-        sidebarWidth={sidebarWidth}
-        onWidthChange={setSidebarWidth}
-        onNavigate={navigate}
-        onCreateDocument={handleCreateDocument}
-        onCreateFolder={handleCreateFolder}
-        newFolderId={newFolderId}
-        onFinishNewFolder={() => setNewFolderId(null)}
-        onRenameNewFolder={(folder, name) => { handleSaveFolder({ ...folder, name }); setNewFolderId(null); }}
-        onEditFolder={handleOpenEditFolder}
-        onDeleteFolder={handleDeleteFolder}
-        onDuplicateFolder={handleDuplicateFolder}
-        onRoleChange={setCurrentRole}
-        onOpenSpotlight={() => setIsSpotlightOpen(true)}
-        onOpenOneAI={() => addToast('Tính năng Hỏi AI (One AI) sắp ra mắt', 'info')}
-        onCreateMeetingNote={() => handleCreateFromTemplate('tpl_meeting_minutes')}
-        onOpenTemplates={() => navigate({ type: 'templates' })}
-        onUseTemplate={handleCreateFromTemplate}
-        onOpenChat={() => setChatModalOpen(true)}
-        onCreateTaskList={handleCreateTaskList}
-        onImportDoc={() => setShowImportModal(true)}
-        onToggleFavorite={handleToggleFavorite}
-        onSoftDeleteDocument={handleSoftDeleteDocument}
-        onDuplicateDocument={handleDuplicateDocument}
-        onRenameDocument={handleRenameDocument}
-        onMoveDocumentRequest={(doc) => setMoveModalDoc(doc)}
-        onMoveDocument={handleMoveDocument}
-        onMoveFolder={handleMoveFolder}
-        onToast={addToast}
-        onOpenQuickNote={() => setQuickNoteOpen(open => !open)}
-      />
+        <div hidden={isFullscreen} className={isFullscreen ? 'hidden' : 'contents'}>
+          <ActiveSidebar
+            documents={documents}
+            folders={folders}
+            viewState={viewState}
+            currentRole={currentRole}
+            collapsed={!tourNeedsSidebar && sidebarCollapsed}
+            showTourFolderTree={tourTarget === 'folder-tree'}
+            onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+            sidebarWidth={sidebarWidth}
+            onWidthChange={setSidebarWidth}
+            onNavigate={navigate}
+            onCreateDocument={handleCreateDocument}
+            onCreateFolder={handleCreateFolder}
+            newFolderId={newFolderId}
+            onFinishNewFolder={() => setNewFolderId(null)}
+            onRenameNewFolder={(folder, name) => { handleSaveFolder({ ...folder, name }); setNewFolderId(null); }}
+            onEditFolder={handleOpenEditFolder}
+            onDeleteFolder={handleDeleteFolder}
+            onDuplicateFolder={handleDuplicateFolder}
+            onRoleChange={setCurrentRole}
+            onOpenSpotlight={() => setIsSpotlightOpen(true)}
+            onOpenOneAI={() => addToast('Tính năng Hỏi AI (One AI) sắp ra mắt', 'info')}
+            onCreateMeetingNote={() => handleCreateFromTemplate('tpl_meeting_minutes')}
+            onOpenTemplates={() => navigate({ type: 'templates' })}
+            onUseTemplate={handleCreateFromTemplate}
+            onOpenChat={() => setChatModalOpen(true)}
+            onCreateTaskList={handleCreateTaskList}
+            onImportDoc={() => setShowImportModal(true)}
+            onToggleFavorite={handleToggleFavorite}
+            onSoftDeleteDocument={handleSoftDeleteDocument}
+            onDuplicateDocument={handleDuplicateDocument}
+            onRenameDocument={handleRenameDocument}
+            onMoveDocumentRequest={(doc) => setMoveModalDoc(doc)}
+            onMoveDocument={handleMoveDocument}
+            onMoveFolder={handleMoveFolder}
+            onToast={addToast}
+            onOpenQuickNote={() => setQuickNoteOpen(open => !open)}
+          />
+        </div>
 
       {/* Main View Port */}
       <main className="flex-1 min-w-0 flex flex-col h-full overflow-hidden print:h-auto print:overflow-visible bg-[var(--ui-surface)]">
@@ -644,7 +667,9 @@ export default function App() {
             onSoftDeleteDocument: handleSoftDeleteDocument, onToggleFavorite: handleToggleFavorite,
             onMoveDocumentRequest: setMoveModalDoc, onToast: addToast,
             autoFocusTitle: viewState.type === 'document' && newDocumentId === viewState.documentId,
-            onAutoFocusTitleHandled: () => setNewDocumentId(null) }}
+            onAutoFocusTitleHandled: () => setNewDocumentId(null),
+            isFullscreen,
+            onFullscreenChange: setIsDocumentFullscreen }}
           trash={{ onRestore: handleRestoreDocument, onPermanentDelete: handlePermanentDelete, onEmptyTrash: handleEmptyTrash }}
         />
       </main>
@@ -761,6 +786,8 @@ export default function App() {
 
       {/* Notification Toast Container */}
       <ToastContainer toasts={toasts} onDismiss={removeToast} />
+      {tour.phase !== null && <OnboardingTour phase={tour.phase} onStart={tour.start} onDefer={tour.defer}
+        onSkip={tour.skip} onBack={tour.back} onNext={tour.next} onClose={tour.close} />}
     </div>
   );
 }
