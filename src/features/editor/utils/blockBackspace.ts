@@ -1,4 +1,4 @@
-import { Block, BlockProperties } from '../types';
+import { Block, BlockProperties } from '@/types';
 
 const TEXT_EDITABLE_TYPES = new Set([
   'paragraph',

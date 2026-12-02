@@ -27,8 +27,8 @@ import {
   Palette,
   PanelLeft,
 } from 'lucide-react';
-import { CURRENT_USER } from '../../data/mockData';
-import { ThemeId } from '../../app/theme/themes';
+import { CURRENT_USER } from '@/mocks/mockData';
+import { ThemeId } from '@/app/providers/theme/themes';
 import { ThemePicker } from './ThemePicker';
 
 interface HeaderProps {

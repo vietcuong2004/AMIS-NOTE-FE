@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDateTime } from './dateTime';
+import { formatDateTime } from '@/utils/dateTime';
 
 test('timestamps display zero-padded hours and Vietnamese dates in Vietnam time', () => {
   assert.equal(formatDateTime('2026-11-11T02:05:30Z'), '09:05 11/11/2026');

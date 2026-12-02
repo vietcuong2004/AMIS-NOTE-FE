@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, Calendar, FileText, Target, Users, X } from 'lucide-react';
-import { TEMPLATES } from '../../data/mockData';
-import { SlashCommandPreview } from './SlashCommandPreview';
+import { TEMPLATES } from '@/mocks/mockData';
+import { SlashCommandPreview } from '@/features/editor/components/SlashCommandPreview';
 
 type Template = (typeof TEMPLATES)[number];
 const icons: Record<string, typeof FileText> = {

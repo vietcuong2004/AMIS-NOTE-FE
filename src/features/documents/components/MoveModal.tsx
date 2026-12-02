@@ -4,9 +4,9 @@ import {
   Building2, ChevronDown, ChevronRight, FileSpreadsheet, FileText, FileType,
   Folder as FolderIcon, FolderInput, Home, LayoutGrid, List, Plus, Search, User, X,
 } from 'lucide-react';
-import type { Document, Folder, SpaceType } from '../../types';
-import { formatDateTime } from '../../utils/dateTime';
-import { getFolderAncestors } from '../../utils/folders';
+import type { Document, Folder, SpaceType } from '@/types';
+import { formatDateTime } from '@/utils/dateTime';
+import { getFolderAncestors } from '@/features/folders/utils/folders';
 
 interface MoveModalProps {
   document: Document;

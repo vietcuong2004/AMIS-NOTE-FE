@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, Image as ImageIcon, RefreshCw, Upload, X } from 'lucide-react';
-import { Block, BlockProperties } from '../../types';
+import { Block, BlockProperties } from '@/types';
 
 export function ImageBlock({ block, readOnly, onChange }: {
   block: Block; readOnly: boolean; onChange: (content: string, properties: BlockProperties) => void;

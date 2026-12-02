@@ -1,7 +1,7 @@
 import React, { ComponentProps } from 'react';
-import { BlockEditor } from '../../components/editor/BlockEditor';
-import { Document } from '../../types';
-import { NotFoundPage } from './NotFoundPage';
+import { BlockEditor } from '@/features/editor/components/BlockEditor';
+import { Document } from '@/types';
+import { NotFoundPage } from '@/pages/errors/NotFoundPage';
 
 export function DocumentPage({ documentId, documents, editor, onGoHome }: {
   documentId: string; documents: Document[];

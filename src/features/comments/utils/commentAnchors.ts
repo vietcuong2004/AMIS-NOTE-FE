@@ -1,4 +1,4 @@
-import type { Block } from '../types/index.ts';
+import type { Block } from '@/types/index.ts';
 import type { CommentRange, CommentThread } from '../types/comments.ts';
 
 const textBlockTypes = new Set(['paragraph', 'h1', 'h2', 'h3', 'h4', 'quote', 'callout', 'toggle', 'code']);

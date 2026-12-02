@@ -3,12 +3,12 @@ import {
   AlignCenter, AlignLeft, AlignRight, Bold, Check, FileSpreadsheet,
   Filter, Grid2X2, Italic, Minus, Plus, Redo2, Underline, Undo2,
 } from 'lucide-react';
-import { spreadsheetText } from '../../data/excelTemplates';
+import { spreadsheetText } from '@/mocks/excelTemplates';
 import {
   cellPosition, changeSpreadsheetColumns, changeSpreadsheetRows, columnName,
   setSpreadsheetCell, spreadsheetCell, spreadsheetNumber, spreadsheetValue,
-} from '../../utils/spreadsheet';
-import type { Block, BlockProperties, SpreadsheetCellStyle, SpreadsheetData, SpreadsheetTab } from '../../types';
+} from '../utils/spreadsheet';
+import type { Block, BlockProperties, SpreadsheetCellStyle, SpreadsheetData, SpreadsheetTab } from '@/types';
 import { SpreadsheetGrid } from './SpreadsheetBlock';
 
 const categories = ['Trang chủ', 'Chèn', 'Dữ liệu', 'Xem'] as const;

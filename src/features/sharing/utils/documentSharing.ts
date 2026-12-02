@@ -1,6 +1,6 @@
-import { TEAM_MEMBERS } from '../data/mockData';
-import { Document, EmployeeGroup, GroupAccess, UserRole } from '../types';
-import { memoryStorage } from './memoryStorage';
+import { TEAM_MEMBERS } from '@/mocks/mockData';
+import { Document, EmployeeGroup, GroupAccess, UserRole } from '@/types';
+import { memoryStorage } from '@/services/storage/memoryStorage';
 
 export type ShareRole = Exclude<UserRole, 'owner'>;
 

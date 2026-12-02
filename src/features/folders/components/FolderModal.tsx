@@ -1,7 +1,7 @@
-import { RenameDialog } from './RenameDialog';
+import { RenameDialog } from '@/components/common/RenameDialog';
 import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
-import { Folder, SpaceType } from '../../types';
+import { Folder, SpaceType } from '@/types';
 
 interface FolderModalProps {
   isOpen: boolean;

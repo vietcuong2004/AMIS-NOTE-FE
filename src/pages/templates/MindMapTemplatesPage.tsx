@@ -1,8 +1,8 @@
 import { Network } from 'lucide-react';
-import { MindMap } from '../../components/editor/MindMapBlock';
-import { MIND_MAP_TEMPLATES } from '../../data/mindMapTemplates';
-import type { SpaceType } from '../../types';
-import { TemplateGallery } from './TemplateGallery';
+import { MindMap } from '@/features/editor/components/MindMapBlock';
+import { MIND_MAP_TEMPLATES } from '@/mocks/mindMapTemplates';
+import type { SpaceType } from '@/types';
+import { TemplateGallery } from '@/features/templates/components/TemplateGallery';
 
 export function MindMapTemplatesPage({ space, onBack, onUseTemplate }: {
   space: SpaceType; onBack: () => void; onUseTemplate: (id: string) => void;

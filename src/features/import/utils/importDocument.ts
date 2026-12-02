@@ -1,4 +1,4 @@
-import { Block, BlockType } from '../types';
+import { Block, BlockType } from '@/types';
 
 const makeBlock = (type: BlockType, content: string, properties?: Block['properties']): Block =>
   ({ id: `blk_${crypto.randomUUID()}`, type, content, ...(properties ? { properties } : {}) });

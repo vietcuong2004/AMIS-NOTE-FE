@@ -2,10 +2,10 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AppPages, AppPagesProps } from '../AppPages';
-import { CURRENT_USER, INITIAL_DOCUMENTS, INITIAL_FOLDERS } from '../../data/mockData';
-import { Document } from '../../types';
-import { viewForLocation } from '../router/routes';
+import { AppPages, AppPagesProps } from '@/app/AppPages';
+import { CURRENT_USER, INITIAL_DOCUMENTS, INITIAL_FOLDERS } from '@/mocks/mockData';
+import { Document } from '@/types';
+import { viewForLocation } from '@/app/router/routes';
 
 const note = (id: string, extra: Partial<Document>): Document => ({
   ...INITIAL_DOCUMENTS[0], id, title: id, author: CURRENT_USER, type: 'note',
@@ -31,9 +31,9 @@ const workspace: Omit<AppPagesProps, 'view'> = {
 const render = (path: string) => renderToStaticMarkup(<AppPages {...workspace} view={viewForLocation(path)} />);
 
 test('session data stays in memory and reinitializes to mock data when runtime stores reset', async () => {
-  const { memoryStorage } = await import('../../utils/memoryStorage');
-  const { getStoredDocuments, getStoredFolders, saveStoredDocuments, saveStoredFolders } = await import('../../utils/storage');
-  const { saveAttachment, readAttachment, clearAttachments } = await import('../../utils/attachments');
+  const { memoryStorage } = await import('@/services/storage/memoryStorage');
+  const { getStoredDocuments, getStoredFolders, saveStoredDocuments, saveStoredFolders } = await import('@/services/storage/storage');
+  const { saveAttachment, readAttachment, clearAttachments } = await import('@/services/storage/attachments');
   const descriptors = ['localStorage', 'sessionStorage', 'indexedDB'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
   for (const [key] of descriptors) Object.defineProperty(globalThis, key, { configurable: true, get() { throw new Error('Persistent storage must not be accessed'); } });
   memoryStorage.clear(); clearAttachments();

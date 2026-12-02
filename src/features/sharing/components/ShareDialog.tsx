@@ -1,11 +1,11 @@
-import { EmployeePicker } from '../editor/EmployeePicker';
+import { EmployeePicker } from './EmployeePicker';
 import { ShareRolePicker } from './ShareRolePicker';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Globe, Link2, LockKeyhole, Users, X } from 'lucide-react';
-import { Document } from '../../types';
-import { CURRENT_USER, TEAM_MEMBERS } from '../../data/mockData';
-import { getShareSettings, saveShareSettings, type ShareSettings } from '../../utils/documentSharing';
-import { documentUrl } from '../../app/router/routes';
+import { Document } from '@/types';
+import { CURRENT_USER, TEAM_MEMBERS } from '@/mocks/mockData';
+import { getShareSettings, saveShareSettings, type ShareSettings } from '../utils/documentSharing';
+import { documentUrl } from '@/app/router/routes';
 
 const grantPermissions = { editor: 'edit', commenter: 'comment', viewer: 'view' } as const;
 const sharedRoles = { full: 'editor', edit: 'editor', comment: 'commenter', view: 'viewer' } as const;

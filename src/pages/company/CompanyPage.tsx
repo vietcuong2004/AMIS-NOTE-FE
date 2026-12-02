@@ -1,6 +1,6 @@
 import React from 'react';
-import { LibraryView } from '../../components/views/LibraryView';
-import { DocumentPageProps } from './pageTypes';
+import { LibraryView } from '@/features/library/components/LibraryView';
+import { DocumentPageProps } from '@/features/library/types/pageTypes';
 
 export function CompanyPage({ documents, folders, actions }: DocumentPageProps) {
   return <LibraryView {...actions}

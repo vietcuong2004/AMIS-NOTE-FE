@@ -1,6 +1,6 @@
-import { SearchResultRows } from '../../components/modals/SpotlightSearchModal';
-import type { Document, Folder, ViewState } from '../../types';
-import { findWorkspaceResults, workspaceName } from '../../utils/workspaceSearch';
+import { SearchResultRows } from '@/features/search/components/SpotlightSearchModal';
+import type { Document, Folder, ViewState } from '@/types';
+import { findWorkspaceResults, workspaceName } from '@/features/search/utils/workspaceSearch';
 
 export function SearchPage({ view, documents, folders, onNavigate }: {
   view: Extract<ViewState, { type: 'search' }>; documents: Document[]; folders: Folder[]; onNavigate: (view: ViewState) => void;

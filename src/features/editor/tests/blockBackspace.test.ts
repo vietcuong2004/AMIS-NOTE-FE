@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { computeBlocksAfterExitListItem } from './blockBackspace';
-import type { Block } from '../types';
+import { computeBlocksAfterExitListItem } from '../utils/blockBackspace';
+import type { Block } from '@/types';
 
 for (const type of ['numbered', 'bullet', 'checklist'] as const) {
   for (const index of [0, 1, 2]) {

@@ -1,7 +1,7 @@
-import { formatDateTime } from '../../utils/dateTime';
-import { FolderActions } from '../layout/FolderActions';
-import { RenameDialog } from '../modals/RenameDialog';
-import { DocumentLinkShare } from '../modals/DocumentLinkShare';
+import { formatDateTime } from '@/utils/dateTime';
+import { FolderActions } from '@/features/folders/components/FolderActions';
+import { RenameDialog } from '@/components/common/RenameDialog';
+import { DocumentLinkShare } from '@/features/sharing/components/DocumentLinkShare';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Search,
@@ -33,10 +33,10 @@ import {
   Clock,
   RotateCcw,
 } from 'lucide-react';
-import { Document, Folder, SpaceType } from '../../types';
-import { documentUrl } from '../../app/router/routes';
-import { getFolderPath } from '../../utils/folders';
-import { DocumentActionMenu } from '../modals/DocumentActionMenu';
+import { Document, Folder, SpaceType } from '@/types';
+import { documentUrl } from '@/app/router/routes';
+import { getFolderPath } from '@/features/folders/utils/folders';
+import { DocumentActionMenu } from '@/features/documents/components/DocumentActionMenu';
 import {
   canDropFolderInto,
   clearActiveDrag,
@@ -44,7 +44,7 @@ import {
   setDragDocument,
   setDragFolder,
   useActiveDrag,
-} from '../../utils/dnd';
+} from '@/utils/dnd';
 
 export interface LibraryViewProps {
   trashMode?: boolean;

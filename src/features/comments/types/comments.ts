@@ -1,4 +1,4 @@
-import type { UserRole } from './index.ts';
+import type { UserRole } from '@/types/index.ts';
 
 export interface CommentRange {
   blockId: string;

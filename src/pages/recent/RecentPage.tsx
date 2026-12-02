@@ -1,6 +1,6 @@
 import React from 'react';
-import { DocumentPageProps } from './pageTypes';
-import { DocumentListPage } from './DocumentListPage';
+import { DocumentPageProps } from '@/features/library/types/pageTypes';
+import { DocumentListPage } from '@/features/library/components/DocumentListPage';
 
 export function RecentPage({ documents, actions }: DocumentPageProps) {
   const recent = documents.filter(doc => !doc.isTrash)

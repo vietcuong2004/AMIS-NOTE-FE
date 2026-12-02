@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { CheckSquare, FileSpreadsheet, FileText, Network, Search } from 'lucide-react';
-import { TEMPLATES } from '../../data/mockData';
-import { MIND_MAP_TEMPLATES } from '../../data/mindMapTemplates';
-import { EXCEL_TEMPLATES } from '../../data/excelTemplates';
-import { MindMap } from '../../components/editor/MindMapBlock';
-import { SpreadsheetGrid } from '../../components/editor/SpreadsheetBlock';
-import { Block } from '../../types';
-import { TemplateCard, templateCardGridClass } from './TemplateCard';
+import { TEMPLATES } from '@/mocks/mockData';
+import { MIND_MAP_TEMPLATES } from '@/mocks/mindMapTemplates';
+import { EXCEL_TEMPLATES } from '@/mocks/excelTemplates';
+import { MindMap } from '@/features/editor/components/MindMapBlock';
+import { SpreadsheetGrid } from '@/features/editor/components/SpreadsheetBlock';
+import { Block } from '@/types';
+import { TemplateCard, templateCardGridClass } from '@/features/templates/components/TemplateCard';
 
 const templates = [...TEMPLATES, ...MIND_MAP_TEMPLATES, ...EXCEL_TEMPLATES].map(template => ({
   ...template, displayTitle: 'sheet' in template ? `${template.title} (Excel)` : template.title, blocks: template.createBlocks(),

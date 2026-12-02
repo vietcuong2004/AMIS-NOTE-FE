@@ -187,27 +187,26 @@ Chọn **⋯ → Tiện ích → Nhận xét** để mở sidebar, hoặc bôi �
 
 ## 📂 Cấu trúc Thư mục Dự án
 
-```plaintext
-MISA-Note/
-├── public/                 # Tài nguyên tĩnh (ảnh, biểu tượng, logo)
+```text
+AMIS-NOTE-FE/
+├── docs/                  # Kiến trúc frontend và quy ước tổ chức mã
+├── public/                # Tài nguyên tĩnh
+├── scripts/               # Công cụ hỗ trợ dự án
 ├── src/
-│   ├── app/                # Cấu hình ứng dụng chính
-│   │   ├── pages/          # Các trang nghiệp vụ (Private, Company, Trash,...)
-│   │   ├── router/         # Trình điều hướng History API & đường dẫn
-│   │   ├── theme/          # Hệ thống giao diện (Default, Theme 1, Theme 2)
-│   │   ├── App.tsx         # Root Layout, State & Điều phối hành vi
-│   │   └── AppPages.tsx    # Bộ chọn hiển thị trang theo router
-│   ├── components/         # Các thành phần giao diện tái sử dụng
-│   │   ├── editor/         # Block Editor, Slash Commands, Mentions, Tables,...
-│   │   ├── layout/         # Header, Sidebar, FolderTree, ThemePicker,...
-│   │   ├── modals/         # Modal Quick Note, One AI, Share, Move, Import,...
-│   │   └── views/          # Overview, LibraryView,...
-│   ├── data/               # Dữ liệu mẫu (Mock data, ODT sample)
-│   ├── types/              # Định nghĩa kiểu dữ liệu TypeScript
-│   └── utils/              # Tiện ích (Import, Storage, DateTime, DnD, Keyboard,...)
-├── scripts/                # Kịch bản hỗ trợ build slide thuyết trình (Python)
-├── package.json            # Thông tin dự án và danh sách dependencies
-├── tsconfig.json           # Cấu hình TypeScript
-├── vite.config.ts          # Cấu hình Vite & Tailwind v4
-└── README.md               # Tài liệu giới thiệu dự án
+│   ├── app/               # Vỏ ứng dụng, router, cấu hình và theme
+│   ├── pages/             # Màn hình theo URL và nhóm nghiệp vụ
+│   ├── features/          # Component và xử lý theo chức năng
+│   ├── layouts/           # Header và hai phiên bản sidebar
+│   ├── components/        # Thành phần giao diện dùng chung
+│   ├── services/storage/  # Hạ tầng lưu trữ frontend
+│   ├── mocks/             # Dữ liệu khởi tạo và mẫu có sẵn
+│   ├── styles/            # CSS toàn cục
+│   ├── types/             # Kiểu dữ liệu dùng chung
+│   ├── utils/             # Tiện ích dùng chung
+│   └── main.tsx           # Điểm khởi tạo React
+└── tests/
+    ├── integration/       # Kiểm thử trang và điều hướng
+    └── unit/              # Kiểm thử đơn vị dùng chung
 ```
+
+Xem quy tắc chọn vị trí file, cách import và ví dụ thêm màn hình tại [Kiến trúc frontend](docs/frontend-architecture.md).

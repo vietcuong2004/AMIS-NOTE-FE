@@ -1,4 +1,4 @@
-import type { Block, MindMapNode } from '../types';
+import type { Block, MindMapNode } from '@/types';
 
 function node(id: string, label: string, children: MindMapNode[] = []): MindMapNode {
   return { id, label, children };

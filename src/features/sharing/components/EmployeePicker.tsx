@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ContactRound, Search, X } from 'lucide-react';
-import { TEAM_MEMBERS } from '../../data/mockData';
+import { TEAM_MEMBERS } from '@/mocks/mockData';
 
 const normalize = (text: string) => text.toLowerCase().normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();

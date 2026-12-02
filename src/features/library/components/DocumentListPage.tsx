@@ -1,8 +1,8 @@
-import { formatDateTime } from '../../utils/dateTime';
+import { formatDateTime } from '@/utils/dateTime';
 import React from 'react';
 import { Clock, FileText, GripVertical, Star } from 'lucide-react';
-import { Document } from '../../types';
-import { clearActiveDrag, setDragDocument, useActiveDrag } from '../../utils/dnd';
+import { Document } from '@/types';
+import { clearActiveDrag, setDragDocument, useActiveDrag } from '@/utils/dnd';
 
 export function DocumentListPage({
   title,

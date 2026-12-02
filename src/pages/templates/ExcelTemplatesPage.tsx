@@ -1,8 +1,8 @@
 import { FileSpreadsheet } from 'lucide-react';
-import { EXCEL_TEMPLATES } from '../../data/excelTemplates';
-import { SpreadsheetGrid } from '../../components/editor/SpreadsheetBlock';
-import type { Folder, SpaceType } from '../../types';
-import { TemplateGallery } from './TemplateGallery';
+import { EXCEL_TEMPLATES } from '@/mocks/excelTemplates';
+import { SpreadsheetGrid } from '@/features/editor/components/SpreadsheetBlock';
+import type { Folder, SpaceType } from '@/types';
+import { TemplateGallery } from '@/features/templates/components/TemplateGallery';
 
 export function ExcelTemplatesPage({ space, folder, onBack, onUseTemplate }: {
   space: SpaceType; folder?: Folder; onBack: () => void; onUseTemplate: (id: string) => void;

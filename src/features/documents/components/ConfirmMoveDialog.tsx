@@ -1,6 +1,6 @@
 import React from 'react';
 import { Folder, ArrowRight, X, AlertCircle, FileText } from 'lucide-react';
-import { Document, Folder as FolderType, SpaceType } from '../../types';
+import { Document, Folder as FolderType, SpaceType } from '@/types';
 
 interface ConfirmMoveDialogProps {
   isOpen: boolean;

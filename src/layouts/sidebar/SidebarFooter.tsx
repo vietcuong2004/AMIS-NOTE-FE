@@ -1,6 +1,6 @@
 import React from 'react';
 import { BookOpen, LayoutGrid, LucideIcon, Pencil, Trash2 } from 'lucide-react';
-import { ViewState } from '../../types';
+import { ViewState } from '@/types';
 
 interface SidebarFooterProps {
   viewState: ViewState;

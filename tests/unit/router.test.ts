@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ViewState } from '../../types';
-import { BrowserNavigation, BrowserRouter, resetLocationAfterReload } from './browserRouter';
-import { documentUrl, pathForView, viewForLocation } from './routes';
+import { ViewState } from '@/types';
+import { BrowserNavigation, BrowserRouter, resetLocationAfterReload } from '@/app/router/browserRouter';
+import { documentUrl, pathForView, viewForLocation } from '@/app/router/routes';
 
 const pages: [ViewState, string][] = [
   [{ type: 'space_root', space: 'personal' }, '/private'], [{ type: 'space_root', space: 'company' }, '/company'],

@@ -1,4 +1,4 @@
-import { memoryStorage } from './memoryStorage';
+import { memoryStorage } from '@/services/storage/memoryStorage';
 const KEY = 'misa_recent_slash_commands';
 
 export function readSlashHistory(): string[] {

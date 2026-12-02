@@ -1,11 +1,11 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Info, Plus, Search, Trash2, Users, X } from 'lucide-react';
-import { Block, BlockProperties, EmployeeGroup, GroupAccess } from '../../types';
-import { getEmployeeGroups } from '../../utils/documentSharing';
-import { EmployeePicker, employeeName } from './EmployeePicker';
+import { Block, BlockProperties, EmployeeGroup, GroupAccess } from '@/types';
+import { getEmployeeGroups } from '@/features/sharing/utils/documentSharing';
+import { EmployeePicker, employeeName } from '@/features/sharing/components/EmployeePicker';
 import { getMentionTrigger, LinkedTextarea, mentionPillClassName, shiftInlineRanges } from './LinkedTextarea';
-import { DEFAULT_MENTION_PERMISSION, mentionBlockContent } from './inlineMentions';
+import { DEFAULT_MENTION_PERMISSION, mentionBlockContent } from '../utils/inlineMentions';
 
 const permissions = [
   { id: 'view', label: 'Người xem' },

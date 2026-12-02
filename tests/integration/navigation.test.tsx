@@ -1,6 +1,6 @@
-import { memoryStorage } from '../utils/memoryStorage';
-import { clearAttachments } from '../utils/attachments';
-import { layoutConfig } from './layoutConfig';
+import { memoryStorage } from '@/services/storage/memoryStorage';
+import { clearAttachments } from '@/services/storage/attachments';
+import { layoutConfig } from '@/app/config/layoutConfig';
 import React, { act } from 'react';
 import { before, after, afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,9 +11,9 @@ import { File as NodeFile } from 'node:buffer';
 
 let dom: JSDOM;
 let root: Root | undefined;
-let App: typeof import('./App')['default'];
+let App: typeof import('@/app/App')['default'];
 let createRoot: typeof import('react-dom/client')['createRoot'];
-let getStoredDocuments: typeof import('../utils/storage')['getStoredDocuments'];
+let getStoredDocuments: typeof import('@/services/storage/storage')['getStoredDocuments'];
 
 before(async () => {
   // Existing scenarios continue to verify that the original sidebar is intact.
@@ -25,8 +25,8 @@ before(async () => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   dom.window.HTMLElement.prototype.scrollIntoView = () => {};
   ({ createRoot } = await import('react-dom/client'));
-  ({ default: App } = await import('./App'));
-  ({ getStoredDocuments } = await import('../utils/storage'));
+  ({ default: App } = await import('@/app/App'));
+  ({ getStoredDocuments } = await import('@/services/storage/storage'));
 });
 
 afterEach(async () => {
@@ -51,7 +51,7 @@ const button = (text: string, scope: ParentNode = document) => Array.from(scope.
 const heading = () => document.querySelector('main h1')?.textContent;
 
 test('inline comments survive navigation within the session and disappear when the session resets', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const doc = { ...getStoredDocuments().find(item => item.id === 'doc_week_plan')!, blocks: [
     { id: 'commentable', type: 'paragraph' as const, content: 'Đầu đoạn nhận xét cuối.' },
   ] };
@@ -189,7 +189,7 @@ test('inline comments survive navigation within the session and disappear when t
 });
 
 test('header search opens below the input, highlights matches and preserves folder scope in all results', async () => {
-  const { getStoredFolders, saveStoredFolders, saveStoredDocuments } = await import('../utils/storage');
+  const { getStoredFolders, saveStoredFolders, saveStoredDocuments } = await import('@/services/storage/storage');
   const folders = getStoredFolders();
   const department = folders.find(folder => folder.id === 'fld_engineering')!;
   saveStoredFolders([...folders,
@@ -308,7 +308,7 @@ test('header search opens below the input, highlights matches and preserves fold
 });
 
 test('slash previews follow hover and arrow selection without inserting content', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'preview-note', blocks: [{ id: 'preview-input', type: 'paragraph', content: '' }] }]);
   await mount('/documents/preview-note');
@@ -370,8 +370,8 @@ test('slash previews follow hover and arrow selection without inserting content'
 });
 
 test('new document template pills insert all five templates and disappear after writing', async () => {
-  const { TEMPLATES } = await import('../data/mockData');
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { TEMPLATES } = await import('@/mocks/mockData');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   for (const template of TEMPLATES) {
     saveStoredDocuments([{ ...base, id: 'pill-template', title: 'Ghi chú mới', blocks: [
@@ -429,7 +429,7 @@ test('new document template pills insert all five templates and disappear after 
 });
 
 test('the document header shows the saved access role next to the full-screen button', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   const roles = [
     ['owner', 'Chủ sở hữu', 'shield-check'],
@@ -450,7 +450,10 @@ test('the document header shows the saved access role next to the full-screen bu
     assert.equal(pill?.nextElementSibling?.getAttribute('aria-label'), 'Xem toàn màn hình');
     const readOnly = role === 'viewer' || role === 'commenter';
     assert.equal(document.querySelector<HTMLTextAreaElement>('[aria-label="Tiêu đề ghi chú"]')?.disabled, readOnly);
-    assert.equal(document.querySelector<HTMLTextAreaElement>('[data-block-id="permission-test-block"] textarea')?.disabled, readOnly);
+    const field = document.querySelector<HTMLTextAreaElement>('[data-block-id="permission-test-block"] textarea');
+    assert(field);
+    assert.equal(field.disabled, role === 'viewer');
+    assert.equal(field.readOnly, role === 'commenter');
   }
 });
 
@@ -541,7 +544,7 @@ test('favorite production minutes opens in personal space and company notes have
 });
 
 test('slash command shortcuts preserve text and insert media after nonempty blocks', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'shortcuts-note', blocks: [{ id: 'shortcut-block', type: 'paragraph', content: 'Giữ nguyên nội dung' }] }]);
   await mount('/documents/shortcuts-note');
@@ -636,7 +639,7 @@ test('account appearance menu switches sidebar variants without changing the cur
 test('Sidebar2 switches workspaces, preserves folder actions and keeps only one sidebar mounted', async () => {
   layoutConfig.useSidebar2 = true;
   try {
-    const { getStoredFolders, saveStoredFolders } = await import('../utils/storage');
+    const { getStoredFolders, saveStoredFolders } = await import('@/services/storage/storage');
     const initialFolders = getStoredFolders();
     const parent = initialFolders.find(folder => folder.id === 'fld_work')!;
     saveStoredFolders([...initialFolders,
@@ -804,8 +807,8 @@ test('collapsing Sidebar leaves only the expand chevron button', async () => {
 });
 
 test('link dialog saves display text and renders a plain underlined hyperlink', async () => {
-  const { LinkBlock } = await import('../components/editor/LinkBlock');
-  let block: import('../types').Block = { id: 'new-link', type: 'link', content: '' };
+  const { LinkBlock } = await import('@/features/editor/components/LinkBlock');
+  let block: import('@/types').Block = { id: 'new-link', type: 'link', content: '' };
   root = createRoot(document.getElementById('root')!);
   const render = () => root!.render(<LinkBlock block={block} readOnly={false} onChange={(content, properties) => { block = { ...block, content, properties }; render(); }} />);
   await act(async () => render());
@@ -826,7 +829,7 @@ test('link dialog saves display text and renders a plain underlined hyperlink', 
 });
 
 test('ODT sample renders links inside list text and keeps them aligned after editing', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   saveStoredDocuments(getStoredDocuments().map(doc =>
     doc.id === 'doc_odt_meeting_20261026' ? { ...doc, permission: 'editor' } : doc));
   await mount('/documents/doc_odt_meeting_20261026');
@@ -927,8 +930,8 @@ test('sidebar folders start collapsed and clicking a folder expands only that fo
 });
 
 test('table selection inserts and removes rows and columns without losing neighboring cells', async () => {
-  const { TableBlock } = await import('../components/editor/TableBlock');
-  let block: import('../types').Block = { id: 'table-actions', type: 'table', content: '', properties: { tableData: { headers: ['A', 'B'], rows: [['a1', 'b1'], ['a2', 'b2']] } } };
+  const { TableBlock } = await import('@/features/editor/components/TableBlock');
+  let block: import('@/types').Block = { id: 'table-actions', type: 'table', content: '', properties: { tableData: { headers: ['A', 'B'], rows: [['a1', 'b1'], ['a2', 'b2']] } } };
   root = createRoot(document.getElementById('root')!);
   const render = () => root!.render(<TableBlock block={block} readOnly={false} onChange={(content, properties) => { block = { ...block, content, properties }; render(); }} />);
   await act(async () => render());
@@ -980,8 +983,8 @@ test('table selection inserts and removes rows and columns without losing neighb
 });
 
 test('video supports uploads and URLs while attachments only upload and retain their bytes within the page', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
-  const { readAttachment } = await import('../utils/attachments');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
+  const { readAttachment } = await import('@/services/storage/attachments');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'attachment-test', blocks: [
     { id: 'video-input', type: 'paragraph', content: '' }, { id: 'file-input', type: 'paragraph', content: '' },
@@ -1058,7 +1061,7 @@ test('video supports uploads and URLs while attachments only upload and retain t
 });
 
 test('slash image opens upload/link tabs and saves embedded URLs or local image files', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'image-test', blocks: [{ id: 'image-input', type: 'paragraph', content: '' }] }]);
   await mount('/documents/image-test');
@@ -1139,7 +1142,7 @@ test('slash image opens upload/link tabs and saves embedded URLs or local image 
 });
 
 test('numbered lists render hierarchical numbering and update it when indentation changes', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'hierarchical-numbers', blocks: [{ id: 'number-tree', type: 'numbered', content: '', properties: {
     listItems: [1, 2, 3, 4, 4, 3, 2, 1, 2].map((level, index) => ({ id: `number-${index}`, content: `Item ${index}`, level })),
@@ -1157,7 +1160,7 @@ test('numbered lists render hierarchical numbering and update it when indentatio
 });
 
 test('arrow keys move between paragraphs, headings and list items while preserving multiline navigation', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'arrow-lines', blocks: [
     { id: 'arrow-first', type: 'paragraph', content: 'First line' },
@@ -1205,7 +1208,7 @@ test('arrow keys move between paragraphs, headings and list items while preservi
 });
 
 test('Tab and Shift+Tab change list indentation within four levels and Enter keeps the level', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   const types = ['bullet', 'numbered', 'checklist'] as const;
   saveStoredDocuments([{ ...base, id: 'list-levels', blocks: types.map(type => ({ id: `level-${type}`, type, content: 'Mục đầu' })) }]);
@@ -1243,7 +1246,7 @@ test('Tab and Shift+Tab change list indentation within four levels and Enter kee
 });
 
 test('move folder dialog searches nested destinations, excludes its own subtree and moves across spaces', async () => {
-  const { getStoredFolders, saveStoredFolders, saveStoredDocuments } = await import('../utils/storage');
+  const { getStoredFolders, saveStoredFolders, saveStoredDocuments } = await import('@/services/storage/storage');
   const folders = getStoredFolders();
   const source = folders.find(folder => folder.id === 'fld_ideas')!;
   const engineering = folders.find(folder => folder.id === 'fld_engineering')!;
@@ -1288,7 +1291,7 @@ test('move folder dialog searches nested destinations, excludes its own subtree 
 });
 
 test('move document dialog browses, searches, creates a destination and moves across spaces', async () => {
-  const { getStoredFolders, saveStoredFolders, saveStoredDocuments } = await import('../utils/storage');
+  const { getStoredFolders, saveStoredFolders, saveStoredDocuments } = await import('@/services/storage/storage');
   const companyFolder = getStoredFolders().find(folder => folder.id === 'fld_product_docs')!;
   saveStoredFolders([...getStoredFolders(),
     { ...companyFolder, id: 'move-project', name: 'Dự án nội bộ', parentId: companyFolder.id },
@@ -1409,7 +1412,7 @@ test('move document dialog browses, searches, creates a destination and moves ac
 });
 
 test('move document dialog opens from folder rows and can move to the current workspace root', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const id = 'doc_personal_production_meeting';
   saveStoredDocuments(getStoredDocuments().map(doc => doc.id === id ? { ...doc, isPrivate: false } : doc));
   await mount('/folders/fld_work');
@@ -1430,7 +1433,7 @@ test('move document dialog opens from folder rows and can move to the current wo
 });
 
 test('folder explorer shows access roles for documents in the structure and list views', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([
     { ...base, id: 'folder-role-owner', folderId: 'fld_work', space: 'personal', permission: 'owner' },
@@ -1467,7 +1470,7 @@ test('folder explorer shows access roles for documents in the structure and list
 });
 
 test('folder explorer defaults to structure and supports cards, rows, sorting, navigation and moves', async () => {
-  const { getStoredFolders, saveStoredFolders, saveStoredDocuments } = await import('../utils/storage');
+  const { getStoredFolders, saveStoredFolders, saveStoredDocuments } = await import('@/services/storage/storage');
   const template = getStoredFolders()[0];
   saveStoredFolders([
     { ...template, id: 'explorer-root', name: 'Root Explorer', parentId: null },
@@ -1505,8 +1508,9 @@ test('folder explorer defaults to structure and supports cards, rows, sorting, n
   assert(main.querySelector('[data-folder-mode="grid"]'));
   assert.deepEqual(Array.from(main.querySelectorAll('[data-folder-entry]')).map(node => node.getAttribute('data-folder-entry')), ['explorer-beta', 'explorer-alpha']);
   const alphaCard = main.querySelector('[data-folder-entry="explorer-alpha"]');
-  assert(alphaCard?.textContent?.includes('Alpha'));
-  assert(!/\d+ mục/.test(alphaCard?.textContent ?? ''));
+  const betaCard = main.querySelector('[data-folder-entry="explorer-beta"]');
+  assert.match(alphaCard?.textContent ?? '', /^Alpha\s*1 mục · Cập nhật/);
+  assert.match(betaCard?.textContent ?? '', /^Beta\s*0 mục · Cập nhật/);
   const sort = main.querySelector<HTMLSelectElement>('[aria-label="Sắp xếp thư mục"]')!;
   await act(async () => { sort.value = 'name-asc'; sort.dispatchEvent(new window.Event('change', { bubbles: true })); });
   assert.equal(main.querySelector('[data-folder-entry]')?.getAttribute('data-folder-entry'), 'explorer-alpha');
@@ -1528,7 +1532,7 @@ test('folder explorer defaults to structure and supports cards, rows, sorting, n
   assert.deepEqual(Array.from(document.querySelectorAll('nav[aria-label="Đường dẫn thư mục"] button')).map(item => item.textContent?.trim()), [spaceLabel, 'Root Explorer', 'Alpha']);
   await click(button('Root Explorer', document.querySelector('nav[aria-label="Đường dẫn thư mục"]')!));
   assert.equal(heading(), 'Root Explorer');
-  const { setActiveDrag } = await import('../utils/dnd');
+  const { setActiveDrag } = await import('@/utils/dnd');
   const beta = document.querySelector('[data-folder-entry="explorer-beta"]')!;
   await act(async () => {
     setActiveDrag({ type: 'folder', id: 'explorer-alpha' });
@@ -1544,7 +1548,7 @@ test('folder explorer defaults to structure and supports cards, rows, sorting, n
 });
 
 test('slash suggestions show the five most recently used unique items and survive reopening', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'recent-slash', blocks: [{ id: 'recent-input', type: 'paragraph', content: '' }] }]);
   await mount('/documents/recent-slash');
@@ -1582,7 +1586,7 @@ test('slash suggestions show the five most recently used unique items and surviv
 });
 
 test('list Enter creates nested items and clicking below exits into a normal paragraph', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'nested-lists', blocks: [
     { id: 'bullet-list', type: 'paragraph', content: '' },
@@ -1664,7 +1668,7 @@ test('list Enter creates nested items and clicking below exits into a normal par
 });
 
 test('slash filters while typing and arrow keys select without moving the editor cursor', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'slash-keyboard', blocks: [{ id: 'slash-input', type: 'paragraph', content: '' }] }]);
   await mount('/documents/slash-keyboard');
@@ -1708,7 +1712,7 @@ test('slash filters while typing and arrow keys select without moving the editor
 });
 
 test('Enter after every heading level creates and focuses a paragraph below it', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   const levels = ['h1', 'h2', 'h3', 'h4'] as const;
   saveStoredDocuments([{ ...base, id: 'heading-enter', blocks: levels.map(type => ({ id: type, type, content: `Đề mục ${type}` })) }]);
@@ -1731,7 +1735,7 @@ test('Enter after every heading level creates and focuses a paragraph below it',
 });
 
 test('Enter moves the cursor to the new block and allows immediate continued typing', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'enter-focus', blocks: [{ id: 'first-line', type: 'paragraph', content: 'Dòng đầu tiên' }] }]);
   await mount('/documents/enter-focus');
@@ -1764,7 +1768,7 @@ test('Enter moves the cursor to the new block and allows immediate continued typ
 });
 
 test('slash colors apply independently, preserve block type and reset to defaults', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'colors-test', blocks: [
     { id: 'color-block', type: 'h2', content: '', properties: { headingLevel: 2 } },
@@ -1810,7 +1814,7 @@ test('slash colors apply independently, preserve block type and reset to default
 });
 
 test('AI meeting command is visible but cannot be selected with mouse or keyboard', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'disabled-slash', blocks: [{ id: 'disabled-block', type: 'paragraph', content: '' }] }]);
   await mount('/documents/disabled-slash');
@@ -1837,7 +1841,7 @@ test('AI meeting command is visible but cannot be selected with mouse or keyboar
 });
 
 test('the at menu groups suggestions and search actions, and inserts people without replacing surrounding text', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'mention-menu-groups', blocks: [
     { id: 'mention-menu-line', type: 'paragraph', content: '' },
@@ -1892,7 +1896,7 @@ test('the at menu groups suggestions and search actions, and inserts people with
 });
 
 test('typing @ on empty line focuses continuation cursor immediately for editing without creating extra block', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'mention-cursor-test', blocks: [
     { id: 'mention-cursor-line', type: 'paragraph', content: '' },
@@ -1930,7 +1934,7 @@ test('typing @ on empty line focuses continuation cursor immediately for editing
 });
 
 test('typing @ on empty line and pressing Enter to select mention focuses continuation immediately without extra block', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'mention-enter-test', blocks: [
     { id: 'mention-enter-line', type: 'paragraph', content: '' },
@@ -1958,7 +1962,7 @@ test('typing @ on empty line and pressing Enter to select mention focuses contin
 });
 
 test('typing @ opens the person-first mention menu after punctuation, after a pill, and during editor scrolling', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'mention-trigger', blocks: [
     { id: 'mention-after-punctuation', type: 'paragraph', content: '' },
@@ -2039,7 +2043,7 @@ test('Quick Note opens the group picker from the at menu', async () => {
 });
 
 test('invitations save individual permissions, create groups and reuse simple mentions', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'mentions-test', blocks: [
     { id: 'mention-person', type: 'paragraph', content: '' },
@@ -2135,7 +2139,7 @@ test('invitations save individual permissions, create groups and reuse simple me
   assert.equal(saved.blocks[1].content.trim(), '@Nhóm sản phẩm');
   const mentionRange = saved.blocks[1].properties?.inlineGroupMentions?.[0];
   const groupId = mentionRange && 'groupId' in mentionRange ? mentionRange.groupId : undefined;
-  const { getEmployeeGroups, getShareSettings } = await import('../utils/documentSharing');
+  const { getEmployeeGroups, getShareSettings } = await import('@/features/sharing/utils/documentSharing');
   assert.equal(getEmployeeGroups().find(group => group.id === groupId)?.name, 'Nhóm sản phẩm');
   assert.equal(getShareSettings(saved).groups[0].permission, 'edit');
   await mount('/documents/mentions-test');
@@ -2158,7 +2162,7 @@ test('invitations save individual permissions, create groups and reuse simple me
 });
 
 test('group mentions insert immediately from the at menu and the group picker', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   const docId = 'inline-group';
   saveStoredDocuments([{ ...base, id: docId, blocks: [
@@ -2228,9 +2232,9 @@ test('group mentions insert immediately from the at menu and the group picker', 
 });
 
 test('group picker previews members inline and scrolls through larger groups without selecting them', async () => {
-  const { TEAM_MEMBERS } = await import('../data/mockData');
-  const { saveEmployeeGroup } = await import('../utils/documentSharing');
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { TEAM_MEMBERS } = await import('@/mocks/mockData');
+  const { saveEmployeeGroup } = await import('@/features/sharing/utils/documentSharing');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const employees = TEAM_MEMBERS.slice(0, 7);
   saveEmployeeGroup({ id: 'large-group', name: 'Nhóm đông', emails: employees.map(person => person.email) });
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
@@ -2272,7 +2276,7 @@ test('group picker previews members inline and scrolls through larger groups wit
 });
 
 test('space panels highlight document drops to root and display moved notes outside folders', async () => {
-  const { setActiveDrag, clearActiveDrag } = await import('../utils/dnd');
+  const { setActiveDrag, clearActiveDrag } = await import('@/utils/dnd');
   const drag = (type: string, target: Element, relatedTarget?: Element) => {
     const event = new window.Event(type, { bubbles: true, cancelable: true });
     Object.assign(event, { dataTransfer: { getData: () => '', dropEffect: 'none' }, relatedTarget });
@@ -2399,7 +2403,7 @@ test('share menu copies the current document URL and reports clipboard failures 
 });
 
 test('trash uses library layout and keeps restore, delete confirmation and empty-trash actions', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments()[0];
   saveStoredDocuments([
     { ...base, id: 'trash-personal', title: 'TRASH PERSONAL', space: 'personal', folderId: 'fld_work', isTrash: true, deletedAt: '2026-11-10T01:00:00Z' },
@@ -2476,7 +2480,7 @@ test('Back and Forward render the page stored in browser history', async () => {
 });
 
 test('Ctrl Alt N and Ctrl Alt F create in the current folder or document parent', async () => {
-  const { getStoredFolders } = await import('../utils/storage');
+  const { getStoredFolders } = await import('@/services/storage/storage');
   const key = async (folder = false) => {
     const event = new window.KeyboardEvent('keydown', { key: folder ? 'f' : 'n', code: folder ? 'KeyF' : 'KeyN', ctrlKey: true, altKey: true, bubbles: true, cancelable: true });
     await act(async () => window.dispatchEvent(event));
@@ -2513,7 +2517,7 @@ test('Ctrl Alt N and Ctrl Alt F create in the current folder or document parent'
 });
 
 test('sidebar utilities duplicate documents and folder subtrees at the same level', async () => {
-  const { getStoredFolders, saveStoredFolders, saveStoredDocuments } = await import('../utils/storage');
+  const { getStoredFolders, saveStoredFolders, saveStoredDocuments } = await import('@/services/storage/storage');
   const sourceFolder = getStoredFolders().find(folder => folder.id === 'fld_work')!;
   const child = { ...sourceFolder, id: 'duplicate-child', parentId: sourceFolder.id, name: 'Thư mục con' };
   saveStoredFolders([...getStoredFolders(), child]);
@@ -2608,8 +2612,8 @@ test('all library navigation tabs, sidebar lists and folder names have working r
 });
 
 test('all library template actions create, persist and open distinct document URLs', async () => {
-  const { TEMPLATES } = await import('../data/mockData');
-  const { MIND_MAP_TEMPLATES } = await import('../data/mindMapTemplates');
+  const { TEMPLATES } = await import('@/mocks/mockData');
+  const { MIND_MAP_TEMPLATES } = await import('@/mocks/mindMapTemplates');
   const templates = [...TEMPLATES, ...MIND_MAP_TEMPLATES];
   await mount('/templates');
   const initialCount = getStoredDocuments().length;
@@ -3054,7 +3058,7 @@ test('appearance options support arrow keys, Escape and an invalid saved value',
 
 test('theme palettes apply distinct header colors and scope the default gray palette to the sidebar', async () => {
   const style = document.createElement('style');
-  style.textContent = readFileSync(new URL('./theme/themes.css', import.meta.url), 'utf8');
+  style.textContent = readFileSync(new URL('../../src/app/providers/theme/themes.css', import.meta.url), 'utf8');
   document.head.append(style);
   try {
     await mount('/library/private');
@@ -3115,7 +3119,7 @@ async function nameNewFolder(name: string) {
 }
 
 test('folder plus creates nested folders, rename keeps ancestry, and confirmed deletion preserves contents', async () => {
-  const { getStoredFolders } = await import('../utils/storage');
+  const { getStoredFolders } = await import('@/services/storage/storage');
   await mount('/library/private');
   const initialNoteCount = getStoredDocuments().length;
   await click(document.querySelector('button[aria-label="Tạo thư mục con trong Công việc"]'));
@@ -3163,7 +3167,7 @@ test('folder plus creates nested folders, rename keeps ancestry, and confirmed d
 });
 
 test('folder deletion can be canceled by X or Escape; deleting the active root navigates to its space', async () => {
-  const { getStoredFolders } = await import('../utils/storage');
+  const { getStoredFolders } = await import('@/services/storage/storage');
   await mount('/folders/fld_work');
   await click(document.querySelector('aside button[aria-label="Tùy chọn thư mục Công việc"]'));
   await click(document.querySelector('button[aria-label="Xóa thư mục Công việc"]'));
@@ -3185,7 +3189,7 @@ test('folder deletion can be canceled by X or Escape; deleting the active root n
 });
 
 test('immediate folder creation keeps saved defaults on Escape and avoids duplicate sibling names', async () => {
-  const { getStoredFolders } = await import('../utils/storage');
+  const { getStoredFolders } = await import('@/services/storage/storage');
   await mount('/library/private');
   await click(document.querySelector('button[aria-label="Tạo thư mục con trong Công việc"]'));
   await click(button('Tạo thư mục', document.querySelector('[role="menu"]')!));
@@ -3253,7 +3257,7 @@ test('both sidebars omit unclassified folders and place new notes at the top abo
         const listContainer = panel.querySelector('[data-folder-id]')!.parentElement!;
         assert.equal(listContainer.firstElementChild?.getAttribute('data-sidebar-document'), created.id);
 
-        const { getStoredFolders } = await import('../utils/storage');
+        const { getStoredFolders } = await import('@/services/storage/storage');
         const previousFolders = new Set(getStoredFolders().map(folder => folder.id));
         await click(panel.querySelector(`button[title="${space === 'personal' ? 'Tạo ghi chú mới' : 'Tạo tài liệu công ty mới'}"]`));
         await click(button('Tạo thư mục', panel));
@@ -3352,7 +3356,7 @@ test('selecting text by mouse or keyboard opens EditTextDialog and clearing sele
 });
 
 test('folder and document drag and drop updates hierarchy and persists to storage', async () => {
-  const { getStoredFolders, saveStoredFolders } = await import('../utils/storage');
+  const { getStoredFolders, saveStoredFolders } = await import('@/services/storage/storage');
   await mount('/library/private');
 
   // Verify initial state: fld_personal and fld_work are roots
@@ -3410,7 +3414,7 @@ test('folder and document drag and drop updates hierarchy and persists to storag
   assert.equal(folders.find(f => f.id === 'fld_personal')?.parentId, null, 'Expected fld_personal to be restored to root');
 
   // 3. Simulate dragging a document onto fld_work folder row
-  const { getStoredDocuments } = await import('../utils/storage');
+  const { getStoredDocuments } = await import('@/services/storage/storage');
   let docs = getStoredDocuments();
   const testDoc = docs.find(d => !d.isTrash)!;
   assert(testDoc, 'Expected an active document to exist');
@@ -3428,7 +3432,7 @@ test('folder and document drag and drop updates hierarchy and persists to storag
 });
 
 test('scrolling to bottom of block editor automatically adds bottom whitespace and clicking it focuses a new line', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const docs = getStoredDocuments().filter(doc => !doc.isTrash);
   const firstDoc = {
     ...docs[0],
@@ -3488,7 +3492,7 @@ test('creating a new document focuses its title and pressing Enter saves immedia
   assert(getStoredDocuments().some((doc) => doc.title === 'Kế hoạch tuần'));
 
   // Creating folder directly from top header button "Tạo thư mục"
-  const { getStoredFolders } = await import('../utils/storage');
+  const { getStoredFolders } = await import('@/services/storage/storage');
   const folderCountBefore = getStoredFolders().length;
   await click(document.querySelector('aside button[title="Tạo thư mục"]'));
   assert.equal(getStoredFolders().length, folderCountBefore + 1);
@@ -3514,7 +3518,7 @@ test('creating a new document focuses its title and pressing Enter saves immedia
 });
 
 test('callout block renders lightbulb icon and prominent border', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'callout-test', blocks: [
     { id: 'callout-legacy', type: 'callout', content: 'Đây là khung chú thích mẫu', properties: { calloutType: 'info' } },
@@ -3597,7 +3601,7 @@ test('sidebar Quick Note button toggles the dialog open and closed in both varia
 });
 
 test('Quick Note defaults to editor, avoids saving empty drafts, and switches cleanly between editor and recent notes', async () => {
-  const { getStoredQuickNotes } = await import('../utils/quickNotes');
+  const { getStoredQuickNotes } = await import('@/features/quick-notes/utils/quickNotes');
   const typeValue = async (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
     const proto = el instanceof window.HTMLTextAreaElement
       ? window.HTMLTextAreaElement.prototype
@@ -3775,15 +3779,15 @@ test('Quick Note defaults to editor, avoids saving empty drafts, and switches cl
 });
 
 test('Quick Note prevents autosave race conditions and preserves content on failed saves', async () => {
-  const { QuickNoteModal } = await import('../components/modals/QuickNoteModal');
+  const { QuickNoteModal } = await import('@/features/quick-notes/components/QuickNoteModal');
   const { createRoot: makeRoot } = await import('react-dom/client');
 
-  let stored: import('../types').QuickNote[] = [];
-  const pendingSaves: Array<{ note: import('../types').QuickNote; resolve: () => void; reject: (err: Error) => void }> = [];
+  let stored: import('@/types').QuickNote[] = [];
+  const pendingSaves: Array<{ note: import('@/types').QuickNote; resolve: () => void; reject: (err: Error) => void }> = [];
   let shouldReject = false;
 
-  const controlledSave = (note: import('../types').QuickNote) =>
-    new Promise<import('../types').QuickNote>((resolve, reject) => {
+  const controlledSave = (note: import('@/types').QuickNote) =>
+    new Promise<import('@/types').QuickNote>((resolve, reject) => {
       if (shouldReject) {
         reject(new Error('Lỗi kết nối máy chủ'));
         return;
@@ -3937,9 +3941,9 @@ test('Quick Note renders as a draggable non-modal dialog while underlying screen
 });
 
 test('Quick Note removes Pin controls and preserves exact formatting when copying content to another document', async () => {
-  const { saveStoredDocuments, getStoredDocuments } = await import('../utils/storage');
-  const { saveStoredQuickNotes } = await import('../utils/quickNotes');
-  const { clearCopiedBlocksBridge } = await import('../utils/blockClipboard');
+  const { saveStoredDocuments, getStoredDocuments } = await import('@/services/storage/storage');
+  const { saveStoredQuickNotes } = await import('@/features/quick-notes/utils/quickNotes');
+  const { clearCopiedBlocksBridge } = await import('@/features/editor/utils/blockClipboard');
   clearCopiedBlocksBridge();
 
   const now = '2026-11-11T10:30:00.000Z';
@@ -4200,9 +4204,9 @@ test('Quick Note removes Pin controls and preserves exact formatting when copyin
 });
 
 test('Quick Note auto-centers on open and supports full multi-block selection highlight across lines', async () => {
-  const { saveStoredDocuments, getStoredDocuments } = await import('../utils/storage');
-  const { saveStoredQuickNotes } = await import('../utils/quickNotes');
-  const { clearCopiedBlocksBridge } = await import('../utils/blockClipboard');
+  const { saveStoredDocuments, getStoredDocuments } = await import('@/services/storage/storage');
+  const { saveStoredQuickNotes } = await import('@/features/quick-notes/utils/quickNotes');
+  const { clearCopiedBlocksBridge } = await import('@/features/editor/utils/blockClipboard');
   clearCopiedBlocksBridge();
 
   const now = '2026-11-11T12:15:00.000Z';
@@ -4389,8 +4393,8 @@ test('Quick Note auto-centers on open and supports full multi-block selection hi
 });
 
 test('Backspace on empty line, line start, and empty list item deletes/merges onto end of previous block in both Quick Note and BlockEditor', async () => {
-  const { saveStoredDocuments, getStoredDocuments } = await import('../utils/storage');
-  const { saveStoredQuickNotes } = await import('../utils/quickNotes');
+  const { saveStoredDocuments, getStoredDocuments } = await import('@/services/storage/storage');
+  const { saveStoredQuickNotes } = await import('@/features/quick-notes/utils/quickNotes');
 
   const now = '2026-11-11T13:50:00.000Z';
   const base = getStoredDocuments().find((doc) => !doc.isTrash && doc.space === 'personal') || getStoredDocuments().find((doc) => !doc.isTrash)!;
@@ -4512,7 +4516,7 @@ test('Backspace on empty line, line start, and empty list item deletes/merges on
 });
 
 test('SlashMenu flips upward or clamps height near bottom edge without clipping or overlapping active line', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find((doc) => !doc.isTrash && doc.space === 'personal')!;
   saveStoredDocuments([
     {
@@ -4683,7 +4687,7 @@ test('mind map quick action displays three templates and saves an editable meeti
 });
 
 test('editing a legacy mind map combines node title and note while keeping its saved position', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const docs = getStoredDocuments();
   const map = { id: 'legacy-map', label: 'Kế hoạch', note: 'Chốt lịch\nThông báo nhóm', position: { x: 180, y: 90 }, children: [] };
   saveStoredDocuments([{ ...docs[0], blocks: [{ id: 'legacy-mind-map', type: 'mind_map', content: 'Kế hoạch: Chốt lịch', properties: { mindMap: map } }] }, ...docs.slice(1)]);
@@ -4757,7 +4761,7 @@ test('print layout renders normal-flow text mirrors, reflows linked text, recalc
   const firstBlockRow = document.querySelector<HTMLElement>('[data-block-id]')!;
   assert(firstBlockRow.classList.contains('print:ml-0'));
   assert(firstBlockRow.querySelector('button[title="Thêm khối bên dưới"]')?.closest('.no-print'));
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const baseDoc = getStoredDocuments().find((d) => !d.isTrash)!;
   saveStoredDocuments([{ ...baseDoc, id: 'print-hint-doc', blocks: [{ id: 'ph-1', type: 'paragraph', content: 'Đoạn kết' }] }]);
   await mount('/documents/print-hint-doc');
@@ -4768,7 +4772,7 @@ test('print layout renders normal-flow text mirrors, reflows linked text, recalc
   assert(bottomPrompt.closest('.no-print'));
 
   // 5. Global print stylesheet enforces [data-print-mirror], [data-print-source], [data-linked-text], and .main-header print rules
-  const indexCss = readFileSync(new URL('../index.css', import.meta.url), 'utf8');
+  const indexCss = readFileSync(new URL('../../src/styles/global.css', import.meta.url), 'utf8');
   assert(indexCss.includes('[data-print-mirror]'));
   assert(indexCss.includes('[data-print-source]'));
   assert(indexCss.includes('.main-header'));
@@ -4776,7 +4780,7 @@ test('print layout renders normal-flow text mirrors, reflows linked text, recalc
 });
 
 test('Quick Note header title input selects all text on focus/click for immediate inline rename', async () => {
-  const { getStoredQuickNotes } = await import('../utils/quickNotes');
+  const { getStoredQuickNotes } = await import('@/features/quick-notes/utils/quickNotes');
   await mount('/private');
   await click(document.querySelector('aside button[aria-label="Quick Note"]'));
   const modal = document.querySelector<HTMLElement>('[data-quick-note-modal]')!;
@@ -4849,7 +4853,7 @@ test('Quick Note header title input selects all text on focus/click for immediat
 
 
 test('editor selects and copies blocks inside a drag rectangle and clears selection on outside clicks', async () => {
-  const { saveStoredDocuments } = await import('../utils/storage');
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
   saveStoredDocuments([{ ...base, id: 'margin-selection', blocks: [
     { id: 'margin-first', type: 'paragraph', content: 'First selected paragraph' },

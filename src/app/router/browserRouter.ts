@@ -1,4 +1,4 @@
-import { ViewState } from '../../types';
+import { ViewState } from '@/types';
 import { pathForView, viewForLocation } from './routes';
 
 export type BrowserNavigation = Pick<Window, 'history' | 'location' | 'addEventListener' | 'removeEventListener' | 'dispatchEvent'>;

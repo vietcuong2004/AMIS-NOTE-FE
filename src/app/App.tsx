@@ -1,6 +1,6 @@
-import { memoryStorage } from '../utils/memoryStorage';
-import { MIND_MAP_TEMPLATES } from '../data/mindMapTemplates';
-import { EXCEL_TEMPLATES } from '../data/excelTemplates';
+import { memoryStorage } from '@/services/storage/memoryStorage';
+import { MIND_MAP_TEMPLATES } from '@/mocks/mindMapTemplates';
+import { EXCEL_TEMPLATES } from '@/mocks/excelTemplates';
 import React, { useState, useEffect } from 'react';
 import {
   Document,
@@ -9,7 +9,7 @@ import {
   QuickNote,
   SpaceType,
   UserRole,
-} from '../types';
+} from '@/types';
 import {
   getStoredDocuments,
   getStoredFolders,
@@ -25,26 +25,26 @@ import {
   toggleDocumentFavorite,
   upsertFolder,
   deleteFolderAndReassign,
-} from '../utils/storage';
-import { TEMPLATES, CURRENT_USER } from '../data/mockData';
-import { Sidebar } from '../components/layout/Sidebar';
-import { Sidebar2 } from '../components/layout/Sidebar2';
-import { layoutConfig, SIDEBAR_DEFAULT_WIDTH, SIDEBAR2_DEFAULT_WIDTH } from './layoutConfig';
-import { Header } from '../components/layout/Header';
-import { ToastContainer, ToastMessage } from '../components/Toast';
-import { FolderModal } from '../components/modals/FolderModal';
-import { DeleteFolderDialog } from '../components/modals/DeleteFolderDialog';
-import { getFolderPath } from '../utils/folders';
-import { MoveModal } from '../components/modals/MoveModal';
-import { MoveFolderModal } from '../components/modals/MoveFolderModal';
-import { NewChatModal } from '../components/modals/NewChatModal';
-import { SpotlightSearchModal } from '../components/modals/SpotlightSearchModal';
-import { ImportDocumentModal } from '../components/modals/ImportDocumentModal';
-import { QuickNoteModal } from '../components/modals/QuickNoteModal';
-import { getQuickNoteDisplayTitle } from '../utils/quickNotes';
+} from '@/services/storage/storage';
+import { TEMPLATES, CURRENT_USER } from '@/mocks/mockData';
+import { Sidebar } from '@/layouts/sidebar/Sidebar';
+import { Sidebar2 } from '@/layouts/sidebar/Sidebar2';
+import { layoutConfig, SIDEBAR_DEFAULT_WIDTH, SIDEBAR2_DEFAULT_WIDTH } from './config/layoutConfig';
+import { Header } from '@/layouts/header/Header';
+import { ToastContainer, ToastMessage } from '@/components/ui/Toast';
+import { FolderModal } from '@/features/folders/components/FolderModal';
+import { DeleteFolderDialog } from '@/features/folders/components/DeleteFolderDialog';
+import { getFolderPath } from '@/features/folders/utils/folders';
+import { MoveModal } from '@/features/documents/components/MoveModal';
+import { MoveFolderModal } from '@/features/folders/components/MoveFolderModal';
+import { NewChatModal } from '@/features/chat/components/NewChatModal';
+import { SpotlightSearchModal } from '@/features/search/components/SpotlightSearchModal';
+import { ImportDocumentModal } from '@/features/import/components/ImportDocumentModal';
+import { QuickNoteModal } from '@/features/quick-notes/components/QuickNoteModal';
+import { getQuickNoteDisplayTitle } from '@/features/quick-notes/utils/quickNotes';
 import { AppPages } from './AppPages';
 import { useAppRouter } from './router/useAppRouter';
-import { useTheme } from './theme/useTheme';
+import { useTheme } from './providers/theme/useTheme';
 
 export default function App() {
   const [useSidebar2, setUseSidebar2] = useState(() => {

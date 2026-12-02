@@ -1,4 +1,4 @@
-import type { SpreadsheetData } from '../types';
+import type { SpreadsheetData } from '@/types';
 
 export function columnName(index: number): string {
   let name = '';

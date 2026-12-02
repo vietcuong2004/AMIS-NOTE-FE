@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Block } from '../types';
-import { copyBlocksToClipboard, recordCopiedBlocks } from './blockClipboard';
+import { Block } from '@/types';
+import { copyBlocksToClipboard, recordCopiedBlocks } from '../utils/blockClipboard';
 
 export interface MultiBlockSelectionOptions {
   blocks: Block[];

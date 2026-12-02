@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Block } from '../types';
+import type { Block } from '@/types';
 import type { CommentRange } from '../types/comments';
-import { commentRangeText, mapCommentAnchor, mapCommentRange } from './commentAnchors';
+import { commentRangeText, mapCommentAnchor, mapCommentRange } from '../utils/commentAnchors';
 
 test('comment offsets track changes before and inside the range and detach after complete deletion', () => {
   const original = 'đầu nội dung cuối';

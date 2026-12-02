@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Block, BlockProperties } from '../../types';
+import { Block, BlockProperties } from '@/types';
 
 export function LinkBlock({ block, readOnly, onChange }: {
   block: Block; readOnly: boolean; onChange: (content: string, properties: BlockProperties) => void;

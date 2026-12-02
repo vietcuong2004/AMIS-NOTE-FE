@@ -1,5 +1,5 @@
-import { Document, Folder } from '../../types';
-import { LibraryViewProps } from '../../components/views/LibraryView';
+import { Document, Folder } from '@/types';
+import { LibraryViewProps } from '../components/LibraryView';
 
 export type DocumentActions = Omit<LibraryViewProps,
   'documents' | 'folders' | 'title' | 'description' | 'showTabs' | 'defaultSpace' | 'defaultFolderId'>;

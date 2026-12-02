@@ -1,9 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus, Trash2 } from 'lucide-react';
-import { spreadsheetText } from '../../data/excelTemplates';
-import { cellPosition, changeSpreadsheetColumns, changeSpreadsheetRows, columnName, setSpreadsheetCell, spreadsheetValue } from '../../utils/spreadsheet';
-import type { Block, BlockProperties, SpreadsheetData } from '../../types';
+import { spreadsheetText } from '@/mocks/excelTemplates';
+import { cellPosition, changeSpreadsheetColumns, changeSpreadsheetRows, columnName, setSpreadsheetCell, spreadsheetValue } from '../utils/spreadsheet';
+import type { Block, BlockProperties, SpreadsheetData } from '@/types';
 
 const statusColors: Record<string, string> = {
   'Hoàn thành': 'bg-green-100 text-green-900',

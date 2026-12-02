@@ -1,7 +1,7 @@
 import React from 'react';
-import { DocumentPageProps } from './pageTypes';
-import { DocumentListPage } from './DocumentListPage';
-import { SpaceType } from '../../types';
+import { DocumentPageProps } from '@/features/library/types/pageTypes';
+import { DocumentListPage } from '@/features/library/components/DocumentListPage';
+import { SpaceType } from '@/types';
 
 export function UnclassifiedPage({ documents, actions, space }: DocumentPageProps & { space?: SpaceType }) {
   const unclassified = documents.filter(doc => !doc.isTrash && !doc.folderId && (!space || doc.space === space))

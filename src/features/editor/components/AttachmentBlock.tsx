@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AudioLines, Download, File as FileIcon, RefreshCw, Upload, Video, X } from 'lucide-react';
-import { Block, BlockProperties } from '../../types';
-import { downloadAttachment, readAttachment, saveAttachment } from '../../utils/attachments';
+import { Block, BlockProperties } from '@/types';
+import { downloadAttachment, readAttachment, saveAttachment } from '@/services/storage/attachments';
 
 export function AttachmentBlock({ block, readOnly, onChange }: {
   block: Block; readOnly: boolean; onChange: (content: string, properties: BlockProperties) => void;

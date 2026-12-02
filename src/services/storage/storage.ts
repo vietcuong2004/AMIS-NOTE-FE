@@ -1,7 +1,7 @@
 import { memoryStorage } from './memoryStorage';
-import { Document, Folder, SpaceType } from '../types';
-import { INITIAL_DOCUMENTS, INITIAL_FOLDERS } from '../data/mockData';
-import { validateFolderParent } from './folders';
+import { Document, Folder, SpaceType } from '@/types';
+import { INITIAL_DOCUMENTS, INITIAL_FOLDERS } from '@/mocks/mockData';
+import { validateFolderParent } from '@/features/folders/utils/folders';
 
 const STORAGE_KEYS = {
   DOCUMENTS: 'ghi_chu_noi_bo_documents_v8',

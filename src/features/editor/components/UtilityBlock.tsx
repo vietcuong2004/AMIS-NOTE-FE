@@ -1,5 +1,5 @@
 import React from 'react';
-import { Block, BlockProperties } from '../../types';
+import { Block, BlockProperties } from '@/types';
 import { MentionBlock } from './MentionBlock';
 import type { getMentionTrigger } from './LinkedTextarea';
 

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, MouseEvent } from 'react';
 import { Check, MoreHorizontal, Trash2, X } from 'lucide-react';
-import type { Block, UserRole } from '../../types';
-import { canManageComment, canResolveComment, canWriteComments } from '../../types/comments';
-import type { CommentAuthor, CommentMessage, CommentThread } from '../../types/comments';
-import type { CommentMutation } from './useDocumentComments';
-import { commentRangeText, compareCommentPositions } from '../../utils/commentAnchors';
-import { formatDateTime } from '../../utils/dateTime';
-import { memoryStorage } from '../../utils/memoryStorage';
+import type { Block, UserRole } from '@/types';
+import { canManageComment, canResolveComment, canWriteComments } from '../types/comments';
+import type { CommentAuthor, CommentMessage, CommentThread } from '../types/comments';
+import type { CommentMutation } from '../hooks/useDocumentComments';
+import { commentRangeText, compareCommentPositions } from '../utils/commentAnchors';
+import { formatDateTime } from '@/utils/dateTime';
+import { memoryStorage } from '@/services/storage/memoryStorage';
 
 const secondary = 'rounded-lg border border-[var(--ui-border)] px-3 py-1.5 text-sm hover:bg-[var(--ui-hover)] disabled:opacity-50';
 const primary = 'rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50';

@@ -1,5 +1,5 @@
-import type { SpreadsheetCellStyle, SpreadsheetData, SpreadsheetTab } from '../types';
-import { columnName, spreadsheetFormula, spreadsheetNumber, spreadsheetValue } from './spreadsheet';
+import type { SpreadsheetCellStyle, SpreadsheetData, SpreadsheetTab } from '@/types';
+import { columnName, spreadsheetFormula, spreadsheetNumber, spreadsheetValue } from '@/features/editor/utils/spreadsheet';
 
 const workbookMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const sheetNamespace = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';

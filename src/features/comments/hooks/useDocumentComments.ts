@@ -1,10 +1,10 @@
 import { useLayoutEffect, useMemo, useState } from 'react';
-import { CURRENT_USER } from '../../data/mockData';
-import type { Block, UserRole } from '../../types';
-import { canManageComment, canResolveComment, canWriteComments } from '../../types/comments';
-import type { CommentRange, CommentThread } from '../../types/comments';
-import { commentRangeText, mapCommentAnchors } from '../../utils/commentAnchors';
-import { memoryStorage } from '../../utils/memoryStorage';
+import { CURRENT_USER } from '@/mocks/mockData';
+import type { Block, UserRole } from '@/types';
+import { canManageComment, canResolveComment, canWriteComments } from '../types/comments';
+import type { CommentRange, CommentThread } from '../types/comments';
+import { commentRangeText, mapCommentAnchors } from '../utils/commentAnchors';
+import { memoryStorage } from '@/services/storage/memoryStorage';
 
 interface Snapshot { blocks: Block[]; threads: CommentThread[] }
 export type CommentMutation = 'edit' | 'delete' | 'reply' | 'resolve' | 'reopen';

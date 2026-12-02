@@ -11,7 +11,7 @@ import {
   Underline,
   MessageSquare,
 } from 'lucide-react';
-import { BlockProperties, BlockType } from '../../types';
+import { BlockProperties, BlockType } from '@/types';
 
 export interface EditTextDialogProps {
   isOpen: boolean;

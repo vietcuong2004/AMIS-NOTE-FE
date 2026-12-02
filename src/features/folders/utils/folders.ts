@@ -1,4 +1,4 @@
-import { Folder } from '../types';
+import { Folder } from '@/types';
 
 /** Parents are optional so existing flat folders remain root folders. */
 export function getFolderAncestors(folderId: string | null | undefined, folders: Folder[]): Folder[] {

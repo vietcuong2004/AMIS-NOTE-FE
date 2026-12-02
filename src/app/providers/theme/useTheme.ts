@@ -1,4 +1,4 @@
-import { memoryStorage } from '../../utils/memoryStorage';
+import { memoryStorage } from '@/services/storage/memoryStorage';
 import { useLayoutEffect, useState } from 'react';
 import { readTheme, THEME_STORAGE_KEY, ThemeId } from './themes';
 

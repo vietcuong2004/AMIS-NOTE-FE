@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { AudioLines, FileImage, FileText, Play, Paperclip, AtSign } from 'lucide-react';
-import { Block } from '../../types';
-import { TEMPLATES } from '../../data/mockData';
-import { SlashCommand } from './slashCommands';
-import { employeeName } from './EmployeePicker';
+import { Block } from '@/types';
+import { TEMPLATES } from '@/mocks/mockData';
+import { SlashCommand } from '../constants/slashCommands';
+import { employeeName } from '@/features/sharing/components/EmployeePicker';
 
 function PreviewBlock({ block }: { block: Block }) {
   const props = block.properties;

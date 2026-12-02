@@ -22,26 +22,26 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Block, BlockProperties, BlockType, EmployeeGroup, GroupAccess, QuickNote } from '../../types';
+import { Block, BlockProperties, BlockType, EmployeeGroup, GroupAccess, QuickNote } from '@/types';
 import {
   BlockFocusTarget,
   computeBlocksAfterDelete,
   computeBlocksAfterExitListItem,
   computeBlocksAfterMergeWithPrevious,
   focusBlockAtOffset,
-} from '../../utils/blockBackspace';
+} from '@/features/editor/utils/blockBackspace';
 import {
   copyBlocksToClipboard,
   extractBlocksFromClipboardData,
   getCopyableQuickNoteBlocks,
   mergePastedBlocks,
   replaceSelectedBlocks,
-} from '../../utils/blockClipboard';
-import { formatDateTime } from '../../utils/dateTime';
-import { navigateEditorArrow } from '../../utils/editorArrowNavigation';
-import { useMultiBlockSelection } from '../../utils/multiBlockSelection';
-import { recordSlashCommand } from '../../utils/slashHistory';
-import { getEmployeeGroups, saveEmployeeGroup } from '../../utils/documentSharing';
+} from '@/features/editor/utils/blockClipboard';
+import { formatDateTime } from '@/utils/dateTime';
+import { navigateEditorArrow } from '@/features/editor/utils/editorArrowNavigation';
+import { useMultiBlockSelection } from '@/features/editor/hooks/multiBlockSelection';
+import { recordSlashCommand } from '@/features/editor/utils/slashHistory';
+import { getEmployeeGroups, saveEmployeeGroup } from '@/features/sharing/utils/documentSharing';
 import {
   convertQuickNoteBlock,
   createEmptyQuickNoteBlock,
@@ -55,14 +55,14 @@ import {
   matchesQuickNoteQuery,
   sortQuickNotes,
   upsertQuickNoteInStorage,
-} from '../../utils/quickNotes';
-import { BlockItem } from '../editor/BlockItem';
-import { EmptyBlockRow } from '../editor/EmptyBlockRow';
-import { GroupMentionFlow, MentionDialog } from '../editor/MentionBlock';
-import { DEFAULT_MENTION_PERMISSION, insertMentionInBlocks, personMentionEntries, type MentionEntry, type MentionRange, type MentionTarget } from '../editor/inlineMentions';
-import { SlashMenu } from '../editor/SlashMenu';
-import { commandForShortcut, SLASH_COMMANDS } from '../editor/slashCommands';
-import { RenameDialog } from './RenameDialog';
+} from '../utils/quickNotes';
+import { BlockItem } from '@/features/editor/components/BlockItem';
+import { EmptyBlockRow } from '@/features/editor/components/EmptyBlockRow';
+import { GroupMentionFlow, MentionDialog } from '@/features/editor/components/MentionBlock';
+import { DEFAULT_MENTION_PERMISSION, insertMentionInBlocks, personMentionEntries, type MentionEntry, type MentionRange, type MentionTarget } from '@/features/editor/utils/inlineMentions';
+import { SlashMenu } from '@/features/editor/components/SlashMenu';
+import { commandForShortcut, SLASH_COMMANDS } from '@/features/editor/constants/slashCommands';
+import { RenameDialog } from '@/components/common/RenameDialog';
 
 export type QuickNoteViewMode = 'editor' | 'recent';
 

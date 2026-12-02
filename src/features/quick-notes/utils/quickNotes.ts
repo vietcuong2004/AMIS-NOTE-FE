@@ -1,8 +1,8 @@
-import { memoryStorage } from './memoryStorage';
-import { formatDateTime } from './dateTime';
-import { normalizeCommandQuery } from '../components/editor/SlashMenu';
-import { employeeName } from '../components/editor/EmployeePicker';
-import { Block, BlockProperties, BlockType, QuickNote } from '../types';
+import { memoryStorage } from '@/services/storage/memoryStorage';
+import { formatDateTime } from '@/utils/dateTime';
+import { normalizeCommandQuery } from '@/features/editor/components/SlashMenu';
+import { employeeName } from '@/features/sharing/components/EmployeePicker';
+import { Block, BlockProperties, BlockType, QuickNote } from '@/types';
 
 export const QUICK_NOTES_STORAGE_KEY = 'ghi_chu_noi_bo_quick_notes_v1';
 

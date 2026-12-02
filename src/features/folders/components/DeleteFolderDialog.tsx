@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
-import { Folder } from '../../types';
+import { Folder } from '@/types';
 
 export function DeleteFolderDialog({ folder, destination, noteCount, childCount, onClose, onConfirm }: {
   folder: Folder; destination: string; noteCount: number; childCount: number;

@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GripHorizontal, GripVertical } from 'lucide-react';
-import { Block, BlockProperties, BlockTableData } from '../../types';
+import { Block, BlockProperties, BlockTableData } from '@/types';
 
 type Selection = { kind: 'row' | 'column'; index: number };
 export function TableBlock({ block, readOnly, onChange }: {

@@ -1,6 +1,6 @@
-import type { Block, BlockProperties, InlineMention, InlineMentionData } from '../../types';
-import { employeeName } from './EmployeePicker';
-import { replaceInlineRanges } from './LinkedTextarea';
+import type { Block, BlockProperties, InlineMention, InlineMentionData } from '@/types';
+import { employeeName } from '@/features/sharing/components/EmployeePicker';
+import { replaceInlineRanges } from '../components/LinkedTextarea';
 
 export type MentionRange = { start: number; end: number; itemId?: string };
 export type MentionTarget = { blockId: string; range: MentionRange };

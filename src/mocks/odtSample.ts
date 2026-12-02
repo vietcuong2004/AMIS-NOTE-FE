@@ -1,6 +1,6 @@
-import { Block } from '../types';
+import { Block } from '@/types';
 
-// Content converted from src/data/Untitled 1.odt.
+// Content converted from src/mocks/Untitled 1.odt.
 export const ODT_SAMPLE_BLOCKS: Block[] = [
   {
     "id": "odt_meeting_01",

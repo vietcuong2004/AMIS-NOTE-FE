@@ -1,14 +1,14 @@
 import { FolderActions } from './FolderActions';
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Folder as FolderIcon, FolderOpen } from 'lucide-react';
-import { Document, Folder, SpaceType, ViewState } from '../../types';
+import { Document, Folder, SpaceType, ViewState } from '@/types';
 import {
   canDropFolderInto,
   clearActiveDrag,
   getDragPayload,
   setDragFolder,
   useActiveDrag,
-} from '../../utils/dnd';
+} from '@/utils/dnd';
 
 interface Props {
   navigateWithoutExpand?: boolean;

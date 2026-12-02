@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Trash2, AlertTriangle } from 'lucide-react';
-import { LibraryView } from '../../components/views/LibraryView';
-import { Document, Folder } from '../../types';
+import { LibraryView } from '@/features/library/components/LibraryView';
+import { Document, Folder } from '@/types';
 
 interface TrashPageProps {
   documents: Document[];

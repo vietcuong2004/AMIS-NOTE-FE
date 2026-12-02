@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import type { CommentRange } from '../../types/comments';
+import type { CommentRange } from '../types/comments';
 
 export interface CommentHighlight extends CommentRange {
   threadId: string;

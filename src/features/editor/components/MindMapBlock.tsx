@@ -1,8 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { MindMapConnector, type NodeBounds } from './MindMapConnector';
-import { mindMapNodeText, mindMapText } from '../../data/mindMapTemplates';
-import type { Block, BlockProperties, MindMapNode } from '../../types';
+import { mindMapNodeText, mindMapText } from '@/mocks/mindMapTemplates';
+import type { Block, BlockProperties, MindMapNode } from '@/types';
 
 type Point = NonNullable<MindMapNode['position']>;
 type NodeSize = NonNullable<MindMapNode['size']>;

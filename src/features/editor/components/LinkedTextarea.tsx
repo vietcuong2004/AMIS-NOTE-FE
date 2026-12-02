@@ -1,6 +1,6 @@
 import React, { forwardRef, useContext } from 'react';
-import { InlineMention, InlineLink } from '../../types';
-import { CommentHighlights } from './commentHighlights';
+import { InlineMention, InlineLink } from '@/types';
+import { CommentHighlights } from '@/features/comments/components/commentHighlights';
 
 export const mentionPillClassName = 'rounded bg-blue-500/15 text-[var(--ui-accent)] enabled:hover:bg-blue-500/25';
 

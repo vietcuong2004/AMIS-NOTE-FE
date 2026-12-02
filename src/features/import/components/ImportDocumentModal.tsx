@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
-import { Block, Folder, SpaceType } from '../../types';
-import { importDocumentFile } from '../../utils/importDocument';
-import { getFolderPath } from '../../utils/folders';
+import { Block, Folder, SpaceType } from '@/types';
+import { importDocumentFile } from '../utils/importDocument';
+import { getFolderPath } from '@/features/folders/utils/folders';
 
 interface Props {
   folders: Folder[];

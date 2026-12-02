@@ -1,10 +1,10 @@
-import { memoryStorage } from './memoryStorage';
+import { memoryStorage } from '@/services/storage/memoryStorage';
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { Folder } from '../types';
-import { INITIAL_DOCUMENTS } from '../data/mockData';
-import { getFolderAncestors, getFolderPath } from './folders';
-import { deleteFolderAndReassign, getStoredDocuments, getStoredFolders, moveDocumentToFolderOrSpace, moveFolderToParentOrSpace, saveStoredDocuments, saveStoredFolders, upsertFolder } from './storage';
+import { Folder } from '@/types';
+import { INITIAL_DOCUMENTS } from '@/mocks/mockData';
+import { getFolderAncestors, getFolderPath } from '../utils/folders';
+import { deleteFolderAndReassign, getStoredDocuments, getStoredFolders, moveDocumentToFolderOrSpace, moveFolderToParentOrSpace, saveStoredDocuments, saveStoredFolders, upsertFolder } from '@/services/storage/storage';
 
 let failNextFolderWrite = false;
 const records = new Map<string, string>();
@@ -92,7 +92,7 @@ test('moving a folder updates its parentId or promotes it to root', () => {
 });
 
 test('dnd utilities validate hierarchy and prevent circular drops', async () => {
-  const { canDropFolderInto, isFolderDescendant, getDragPayload } = await import('./dnd');
+  const { canDropFolderInto, isFolderDescendant, getDragPayload } = await import('@/utils/dnd');
 
   assert.equal(canDropFolderInto('Child', 'Child', tree), false, 'Cannot drop folder into itself');
   assert.equal(canDropFolderInto('Root', 'Child', tree), false, 'Cannot drop root into child');

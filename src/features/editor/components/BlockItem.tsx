@@ -1,4 +1,4 @@
-import { formatDateTime } from '../../utils/dateTime';
+import { formatDateTime } from '@/utils/dateTime';
 import { getMentionTrigger, LinkedTextarea, shiftInlineRanges } from './LinkedTextarea';
 import { TableBlock } from './TableBlock';
 import { LinkBlock } from './LinkBlock';
@@ -26,8 +26,8 @@ import {
   CheckSquare,
   PlusCircle,
 } from 'lucide-react';
-import { Block, BlockType, UserRole } from '../../types';
-import { TEAM_MEMBERS } from '../../data/mockData';
+import { Block, BlockType, UserRole } from '@/types';
+import { TEAM_MEMBERS } from '@/mocks/mockData';
 import { UtilityBlock } from './UtilityBlock';
 import { MindMapBlock } from './MindMapBlock';
 import { SpreadsheetBlock } from './SpreadsheetBlock';

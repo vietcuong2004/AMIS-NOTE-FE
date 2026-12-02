@@ -2,9 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Building2, Check, ChevronDown, ChevronRight, Folder as FolderIcon, FolderInput, Home, Info, Search, User, X } from 'lucide-react';
-import type { Folder, SpaceType } from '../../types';
-import { getFolderAncestors } from '../../utils/folders';
-import { searchTerms, workspaceName } from '../../utils/workspaceSearch';
+import type { Folder, SpaceType } from '@/types';
+import { getFolderAncestors } from '../utils/folders';
+import { searchTerms, workspaceName } from '@/features/search/utils/workspaceSearch';
 
 interface MoveFolderModalProps {
   folder: Folder | null;

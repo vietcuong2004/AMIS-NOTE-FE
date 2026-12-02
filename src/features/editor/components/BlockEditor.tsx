@@ -1,15 +1,15 @@
-import { TemplateSuggestions } from './TemplateSuggestions';
-import { TEMPLATES } from '../../data/mockData';
-import { formatDateTime } from '../../utils/dateTime';
-import { commandForShortcut } from './slashCommands';
-import { recordSlashCommand } from '../../utils/slashHistory';
+import { TemplateSuggestions } from '@/features/templates/components/TemplateSuggestions';
+import { TEMPLATES } from '@/mocks/mockData';
+import { formatDateTime } from '@/utils/dateTime';
+import { commandForShortcut } from '../constants/slashCommands';
+import { recordSlashCommand } from '../utils/slashHistory';
 import { EmptyBlockRow } from './EmptyBlockRow';
-import { navigateEditorArrow } from '../../utils/editorArrowNavigation';
-import { RenameDialog } from '../modals/RenameDialog';
-import { employeeName } from './EmployeePicker';
+import { navigateEditorArrow } from '../utils/editorArrowNavigation';
+import { RenameDialog } from '@/components/common/RenameDialog';
+import { employeeName } from '@/features/sharing/components/EmployeePicker';
 import { GroupInvitationDialog, GroupMentionFlow, MentionDialog } from './MentionBlock';
-import { inlineMentionTextTypes, insertMentionInBlocks, personMentionEntries, type MentionEntry, type MentionTarget, type MentionRange } from './inlineMentions';
-import { getEmployeeGroups, getShareSettings, grantGroupAccess } from '../../utils/documentSharing';
+import { inlineMentionTextTypes, insertMentionInBlocks, personMentionEntries, type MentionEntry, type MentionTarget, type MentionRange } from '../utils/inlineMentions';
+import { getEmployeeGroups, getShareSettings, grantGroupAccess } from '@/features/sharing/utils/documentSharing';
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import {
   UserPlus,
@@ -26,35 +26,34 @@ import {
   Maximize2,
   Minimize2,
 } from 'lucide-react';
-import { Block, BlockProperties, BlockType, Document, EmployeeGroup, Folder, GroupAccess, ViewState } from '../../types';
+import { Block, BlockProperties, BlockType, Document, EmployeeGroup, Folder, GroupAccess, ViewState } from '@/types';
 import { BlockItem } from './BlockItem';
 import { MindMapBlock } from './MindMapBlock';
 import { SpreadsheetWorkspace, spreadsheetTabs } from './SpreadsheetWorkspace';
-import { downloadSpreadsheet } from '../../utils/exportSpreadsheet';
+import { downloadSpreadsheet } from '@/features/export/utils/exportSpreadsheet';
 import { SlashMenu } from './SlashMenu';
 import { EditTextDialog } from './EditTextDialog';
-import { ShareModal } from '../modals/ShareModal';
-import { ExportModal } from '../modals/ExportModal';
-import { DocumentActionMenu } from '../modals/DocumentActionMenu';
-import { documentUrl } from '../../app/router/routes';
-import { getFolderAncestors } from '../../utils/folders';
+import { ShareModal } from '@/features/sharing/components/ShareModal';
+import { DocumentActionMenu } from '@/features/documents/components/DocumentActionMenu';
+import { documentUrl } from '@/app/router/routes';
+import { getFolderAncestors } from '@/features/folders/utils/folders';
 import {
   BlockFocusTarget,
   computeBlocksAfterDelete,
   computeBlocksAfterExitListItem,
   computeBlocksAfterMergeWithPrevious,
   focusBlockAtOffset,
-} from '../../utils/blockBackspace';
-import { blocksToPlainText, copyBlocksToClipboard, extractBlocksFromClipboardData, mergePastedBlocks, replaceSelectedBlocks } from '../../utils/blockClipboard';
-import { clearNativeTextSelection, useMultiBlockSelection } from '../../utils/multiBlockSelection';
-import { DocumentRolePill } from '../DocumentRolePill';
-import { CommentsPanel } from './CommentsPanel';
-import { CommentHighlights } from './commentHighlights';
-import type { CommentHighlight } from './commentHighlights';
-import { useDocumentComments } from './useDocumentComments';
-import { commentBlockFields, commentRangeText, mapCommentAnchor } from '../../utils/commentAnchors';
-import { canWriteComments } from '../../types/comments';
-import type { CommentRange, CommentThread } from '../../types/comments';
+} from '../utils/blockBackspace';
+import { blocksToPlainText, copyBlocksToClipboard, extractBlocksFromClipboardData, mergePastedBlocks, replaceSelectedBlocks } from '../utils/blockClipboard';
+import { clearNativeTextSelection, useMultiBlockSelection } from '../hooks/multiBlockSelection';
+import { DocumentRolePill } from '@/features/permissions/components/DocumentRolePill';
+import { CommentsPanel } from '@/features/comments/components/CommentsPanel';
+import { CommentHighlights } from '@/features/comments/components/commentHighlights';
+import type { CommentHighlight } from '@/features/comments/components/commentHighlights';
+import { useDocumentComments } from '@/features/comments/hooks/useDocumentComments';
+import { commentBlockFields, commentRangeText, mapCommentAnchor } from '@/features/comments/utils/commentAnchors';
+import { canWriteComments } from '@/features/comments/types/comments';
+import type { CommentRange, CommentThread } from '@/features/comments/types/comments';
 
 interface BlockEditorProps {
   document: Document;
@@ -105,7 +104,6 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
   const [groupMentionTarget, setGroupMentionTarget] = useState<MentionTarget | null>(null);
   const [personMentionTarget, setPersonMentionTarget] = useState<MentionTarget | null>(null);
   const [groupToInvite, setGroupToInvite] = useState<EmployeeGroup | null>(null);
-  const [exportOpen, setExportOpen] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
 
   // Drag and drop block reordering state
@@ -1399,13 +1397,6 @@ function getTextareaSelectionCoords(
           updateDocField('permission', role);
           updateDocField('isPrivate', isPrivate);
         }}
-        onToast={onToast}
-      />
-
-      <ExportModal
-        document={doc}
-        isOpen={exportOpen}
-        onClose={() => setExportOpen(false)}
         onToast={onToast}
       />
 

@@ -1,8 +1,8 @@
-import { formatDateTime } from '../../utils/dateTime';
+import { formatDateTime } from '@/utils/dateTime';
 import React, { useState } from 'react';
 import { X, Send, Folder, Check, Star } from 'lucide-react';
-import { TEAM_MEMBERS } from '../../data/mockData';
-import { Folder as FolderType, SpaceType } from '../../types';
+import { TEAM_MEMBERS } from '@/mocks/mockData';
+import { Folder as FolderType, SpaceType } from '@/types';
 
 interface NewChatModalProps {
   isOpen: boolean;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Block, BlockProperties } from '../../types';
+import { Block, BlockProperties } from '@/types';
 import { AttachmentBlock } from './AttachmentBlock';
 
 export function AudioBlock({ block, readOnly, onChange }: {

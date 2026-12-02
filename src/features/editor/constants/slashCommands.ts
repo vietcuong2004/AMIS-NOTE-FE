@@ -1,4 +1,4 @@
-import { BlockProperties, BlockType } from '../../types';
+import { BlockProperties, BlockType } from '@/types';
 
 export interface SlashCommand {
   id: string; type: BlockType; title: string; category: string;

@@ -1,7 +1,7 @@
-import { SIDEBAR_HEADER_BUTTON_CLASS } from './sidebarStyles';
+import { SIDEBAR_HEADER_BUTTON_CLASS } from '@/layouts/sidebar/sidebarStyles';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Building2, Check, ChevronDown, LockKeyhole } from 'lucide-react';
-import { SpaceType } from '../../types';
+import { SpaceType } from '@/types';
 
 const spaces = [
   { value: 'personal', label: 'Ghi chép của tôi', description: 'Không gian ghi chú cá nhân', Icon: LockKeyhole },

@@ -1,6 +1,6 @@
-import type { Document, Folder, SpaceType, UserRole } from '../types';
-import { blocksToPlainText } from './blockClipboard';
-import { getFolderAncestors } from './folders';
+import type { Document, Folder, SpaceType, UserRole } from '@/types';
+import { blocksToPlainText } from '@/features/editor/utils/blockClipboard';
+import { getFolderAncestors } from '@/features/folders/utils/folders';
 
 export type SearchScope = { space: SpaceType; folderId?: string };
 export type SearchResult = { id: string; title: string; path: string; snippet: string } &

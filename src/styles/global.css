@@ -1,6 +1,6 @@
 @import "tailwindcss";
-@import "./app/theme/themes.css";
-@import "./components/editor/mindMap.css";
+@import "../app/providers/theme/themes.css";
+@import "../features/editor/styles/mindMap.css";
 
 @theme {
   --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, "Apple Color Emoji", "Noto Sans Arabic", "Noto Sans Hebrew", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";

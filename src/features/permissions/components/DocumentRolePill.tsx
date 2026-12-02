@@ -1,6 +1,6 @@
 import { Eye, MessageSquareText, Pencil, ShieldCheck } from 'lucide-react';
-import type { UserRole } from '../types';
-import { DOCUMENT_ROLE_LABELS } from '../utils/documentSharing';
+import type { UserRole } from '@/types';
+import { DOCUMENT_ROLE_LABELS } from '@/features/sharing/utils/documentSharing';
 
 const DOCUMENT_ROLE_ICONS = {
   owner: ShieldCheck,

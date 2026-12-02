@@ -1,6 +1,6 @@
 import React from 'react';
 import { BookOpen, Calendar, FileSpreadsheet, FileText, Network, Target, Users, X } from 'lucide-react';
-import { TEMPLATES } from '../../data/mockData';
+import { TEMPLATES } from '@/mocks/mockData';
 
 interface QuickActionMenuProps {
   positionClassName: string;

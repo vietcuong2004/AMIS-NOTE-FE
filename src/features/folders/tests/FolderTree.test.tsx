@@ -2,10 +2,10 @@ import React, { act } from 'react';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { FolderTree } from './FolderTree';
-import { clearActiveDrag, getActiveDrag, setActiveDrag } from '../../utils/dnd';
-import { INITIAL_FOLDERS } from '../../data/mockData';
-import { FolderPage } from '../../app/pages/FolderPage';
+import { FolderTree } from '../components/FolderTree';
+import { clearActiveDrag, getActiveDrag, setActiveDrag } from '@/utils/dnd';
+import { INITIAL_FOLDERS } from '@/mocks/mockData';
+import { FolderPage } from '@/pages/folders/FolderPage';
 
 test('folder drops move to the target and blocked drops never bubble to the space root', async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost' });

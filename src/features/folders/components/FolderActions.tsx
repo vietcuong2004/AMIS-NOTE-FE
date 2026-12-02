@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, Edit2, FolderInput, MoreHorizontal, Trash2 } from 'lucide-react';
-import { Folder, SpaceType } from '../../types';
-import { SpaceCreateMenu } from './SpaceCreateMenu';
+import { Folder, SpaceType } from '@/types';
+import { SpaceCreateMenu } from '@/features/workspace/components/SpaceCreateMenu';
 
 export function FolderActions({ folder, onCreateDocument, onCreateFolder, onRename, onMove, onDelete, onDuplicate, alwaysVisible = false }: {
   folder: Folder;

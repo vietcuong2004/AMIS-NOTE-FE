@@ -1,10 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { ArrowRight, ChevronDown, ChevronRight, FileText, Folder as FolderIcon, Search, X } from 'lucide-react';
-import type { Document, Folder, ViewState } from '../../types';
-import { findWorkspaceResults, searchTerms, workspaceName, type SearchResult, type SearchScope } from '../../utils/workspaceSearch';
-import { getFolderAncestors } from '../../utils/folders';
-import { DocumentRolePill } from '../DocumentRolePill';
+import type { Document, Folder, ViewState } from '@/types';
+import { findWorkspaceResults, searchTerms, workspaceName, type SearchResult, type SearchScope } from '../utils/workspaceSearch';
+import { getFolderAncestors } from '@/features/folders/utils/folders';
+import { DocumentRolePill } from '@/features/permissions/components/DocumentRolePill';
 
 const RESULT_ROW_HEIGHT_REM = 5;
 const VISIBLE_RESULT_ROWS = 5;

@@ -1,4 +1,4 @@
-import { Document, SpaceType, ViewState } from '../../types';
+import { Document, SpaceType, ViewState } from '@/types';
 
 const pagePaths = {
   private: '/library/private', company: '/library/company', templates: '/templates',

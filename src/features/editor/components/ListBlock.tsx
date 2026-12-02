@@ -1,9 +1,9 @@
 import { getMentionTrigger, LinkedTextarea, shiftInlineRanges } from './LinkedTextarea';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
-import { Block, BlockProperties } from '../../types';
-import { listLevel, listNumbers } from '../../utils/listLevels';
-import { mergeInlineRanges } from '../../utils/blockBackspace';
+import { Block, BlockProperties } from '@/types';
+import { listLevel, listNumbers } from '../utils/listLevels';
+import { mergeInlineRanges } from '../utils/blockBackspace';
 
 type Item = NonNullable<BlockProperties['listItems']>[number];
 

@@ -3,12 +3,12 @@ import { createPortal } from 'react-dom';
 import { Type, Heading1, Heading2, Heading3, Heading4, List, ListOrdered, CheckSquare,
   Table, Lightbulb, Image, Video, Music, File,
   Link, AtSign, Sparkles, FileText, User, Users, Search, Target, Calendar, BookOpen } from 'lucide-react';
-import { BlockProperties, BlockType, EmployeeGroup } from '../../types';
-import { SLASH_COMMANDS, SlashCommand } from './slashCommands';
-import { employeeName } from './EmployeePicker';
-import { readSlashHistory, recordSlashCommand } from '../../utils/slashHistory';
+import { BlockProperties, BlockType, EmployeeGroup } from '@/types';
+import { SLASH_COMMANDS, SlashCommand } from '../constants/slashCommands';
+import { employeeName } from '@/features/sharing/components/EmployeePicker';
+import { readSlashHistory, recordSlashCommand } from '../utils/slashHistory';
 import { SlashCommandPreview } from './SlashCommandPreview';
-import { DEFAULT_MENTION_PERMISSION } from './inlineMentions';
+import { DEFAULT_MENTION_PERMISSION } from '../utils/inlineMentions';
 
 type MenuItem = SlashCommand & { sourceId?: string; group?: EmployeeGroup };
 

@@ -1,5 +1,5 @@
-import { formatDateTime } from '../utils/dateTime';
-import { Block, BlockType, Document, DocumentType, Folder, SpaceType, User, UserRole } from '../types';
+import { formatDateTime } from '@/utils/dateTime';
+import { Block, BlockType, Document, DocumentType, Folder, SpaceType, User, UserRole } from '@/types';
 import { ODT_SAMPLE_BLOCKS } from './odtSample';
 
 export const CURRENT_USER: User = {

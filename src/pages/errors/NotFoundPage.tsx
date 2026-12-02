@@ -1,5 +1,5 @@
 import React from 'react';
-import { pathForView } from '../router/routes';
+import { pathForView } from '@/app/router/routes';
 
 export function NotFoundPage({ title = 'Không tìm thấy trang', onGoHome }: { title?: string; onGoHome?: () => void }) {
   return <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">

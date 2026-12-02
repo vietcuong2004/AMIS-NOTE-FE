@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Document, Folder, SpaceType } from '../types';
-import { getFolderAncestors } from './folders';
+import { Document, Folder, SpaceType } from '@/types';
+import { getFolderAncestors } from '@/features/folders/utils/folders';
 
 export type DragItemType = 'folder' | 'document';
 

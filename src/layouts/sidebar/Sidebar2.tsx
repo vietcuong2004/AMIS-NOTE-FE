@@ -1,13 +1,13 @@
 import { SIDEBAR_HEADER_BUTTON_CLASS } from './sidebarStyles';
-import { SIDEBAR2_DEFAULT_WIDTH } from '../../app/layoutConfig';
-import { WorkspacePicker } from './WorkspacePicker';
+import { SIDEBAR2_DEFAULT_WIDTH } from '@/app/config/layoutConfig';
+import { WorkspacePicker } from '@/features/workspace/components/WorkspacePicker';
 import { CollapsedSidebar } from './CollapsedSidebar';
-import { excelTemplatesView } from '../../app/router/routes';
-import { QuickActionMenu } from './QuickActionMenu';
+import { excelTemplatesView } from '@/app/router/routes';
+import { QuickActionMenu } from '@/features/workspace/components/QuickActionMenu';
 import { SidebarFooter } from './SidebarFooter';
-import { memoryStorage } from '../../utils/memoryStorage';
-import { RenameDialog } from '../modals/RenameDialog';
-import { DocumentLinkShare } from '../modals/DocumentLinkShare';
+import { memoryStorage } from '@/services/storage/memoryStorage';
+import { RenameDialog } from '@/components/common/RenameDialog';
+import { DocumentLinkShare } from '@/features/sharing/components/DocumentLinkShare';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   SquarePen,
@@ -23,14 +23,14 @@ import {
   Edit2,
   ArrowRight,
 } from 'lucide-react';
-import { Document, Folder as FolderType, SpaceType, UserRole, ViewState } from '../../types';
-import { CURRENT_USER, TEMPLATES } from '../../data/mockData';
-import { ConfirmMoveDialog } from '../modals/ConfirmMoveDialog';
-import { MoveFolderModal } from '../modals/MoveFolderModal';
-import { DocumentActionMenu } from '../modals/DocumentActionMenu';
-import { FolderTree } from './FolderTree';
-import { SpaceCreateMenu } from './SpaceCreateMenu';
-import { getFolderAncestors, getFolderPath } from '../../utils/folders';
+import { Document, Folder as FolderType, SpaceType, UserRole, ViewState } from '@/types';
+import { CURRENT_USER, TEMPLATES } from '@/mocks/mockData';
+import { ConfirmMoveDialog } from '@/features/documents/components/ConfirmMoveDialog';
+import { MoveFolderModal } from '@/features/folders/components/MoveFolderModal';
+import { DocumentActionMenu } from '@/features/documents/components/DocumentActionMenu';
+import { FolderTree } from '@/features/folders/components/FolderTree';
+import { SpaceCreateMenu } from '@/features/workspace/components/SpaceCreateMenu';
+import { getFolderAncestors, getFolderPath } from '@/features/folders/utils/folders';
 import {
   canDropFolderInto,
   clearActiveDrag,
@@ -38,7 +38,7 @@ import {
   isLeavingDragTarget,
   setDragDocument,
   useActiveDrag,
-} from '../../utils/dnd';
+} from '@/utils/dnd';
 
 type SidebarProps = React.ComponentProps<typeof import('./Sidebar').Sidebar>;
 

@@ -1,5 +1,5 @@
-import { Block, BlockProperties, BlockType } from '../types';
-import { createQuickNoteId } from './quickNotes';
+import { Block, BlockProperties, BlockType } from '@/types';
+import { createQuickNoteId } from '@/features/quick-notes/utils/quickNotes';
 
 interface MemoryBlockClipboard {
   blocks: Block[];

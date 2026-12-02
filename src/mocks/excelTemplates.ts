@@ -1,4 +1,4 @@
-import type { Block, SpreadsheetData } from '../types';
+import type { Block, SpreadsheetData } from '@/types';
 
 const statuses = ['Chưa bắt đầu', 'Đang thực hiện', 'Hoàn thành'];
 export const EXCEL_CATEGORIES = ['Kế hoạch', 'Theo dõi', 'Thống kê', 'Báo cáo'] as const;

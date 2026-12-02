@@ -1,6 +1,6 @@
 import React from 'react';
 import { Check } from 'lucide-react';
-import { THEMES, ThemeId } from '../../app/theme/themes';
+import { THEMES, ThemeId } from '@/app/providers/theme/themes';
 
 export function ThemePicker({ theme, onChange }: { theme: ThemeId; onChange: (theme: ThemeId) => void }) {
   return <div id="appearance-options" role="radiogroup" aria-label="Chọn giao diện" className="px-3 pb-2 space-y-1">

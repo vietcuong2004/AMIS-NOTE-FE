@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
-import { DOCUMENT_ROLE_LABELS, type ShareRole } from '../../utils/documentSharing';
+import { DOCUMENT_ROLE_LABELS, type ShareRole } from '../utils/documentSharing';
 
 const options = ['viewer', 'commenter', 'editor'] as const;
 

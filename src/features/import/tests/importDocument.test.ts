@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
-import { importDocumentFile, parseMarkdown, readDocxXml } from './importDocument';
+import { importDocumentFile, parseMarkdown, readDocxXml } from '../utils/importDocument';
 
 test('Markdown preserves headings, tasks, code, quotes, lists and tables', () => {
   const blocks = parseMarkdown('\uFEFF# Họp tuần\r\n\r\n- [x] Đã xong\r\n- [ ] Cần làm\r\n- Ghi chú\r\n1. Thảo luận\r\n> Kết luận\r\n#### Chi tiết\r\n---\r\n```ts\r\nconst a = 1;\r\n```\r\n| Tên | Vai trò |\r\n| --- | --- |\r\n| An | Chủ trì |');

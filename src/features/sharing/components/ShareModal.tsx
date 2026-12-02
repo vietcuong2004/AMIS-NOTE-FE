@@ -1,5 +1,5 @@
 import React from 'react';
-import { Document, UserRole } from '../../types';
+import { Document, UserRole } from '@/types';
 import { ShareDialog } from './ShareDialog';
 
 interface ShareModalProps {

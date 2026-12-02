@@ -1,4 +1,4 @@
-import { memoryStorage } from '../../utils/memoryStorage';
+import { memoryStorage } from '@/services/storage/memoryStorage';
 export const THEME_STORAGE_KEY = 'misa_ui_theme';
 export const THEMES = [
   { id: 'default', name: 'Mặc định', description: 'Header trắng và sidebar xám nhạt', colors: ['#FFFFFF', '#ECEBEA', '#FFBB24'] },
