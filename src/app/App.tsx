@@ -112,7 +112,7 @@ export default function App() {
   // Global Ctrl+K / Cmd+K and Ctrl+/ / Cmd+/ listeners
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (tourActive) return;
+      if (tourActive || e.defaultPrevented) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsDocumentFullscreen(false);

@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef } from 'react';
+import type { MindMapConnection } from '../utils/mindMapAppearance';
 
 export interface NodeBounds {
   x: number;
@@ -33,14 +34,14 @@ function connectionPoints(parent: NodeBounds, child: NodeBounds) {
 
   const axis = horizontal ? 'x' : 'y';
   const bend = (to[axis] - from[axis]) * 0.6;
-  return { from, to, control1: { ...from, [axis]: from[axis] + bend }, control2: { ...to, [axis]: to[axis] - bend } };
+  return { from, to, axis, control1: { ...from, [axis]: from[axis] + bend }, control2: { ...to, [axis]: to[axis] - bend } };
 }
 
-export function MindMapConnector({ id, parent, child, primary = false }: {
+export function MindMapConnector({ id, parent, child, primary = false, connectionStyle = 'curved', connectionColor }: {
   id: string; parent: NodeBounds; child: NodeBounds; primary?: boolean;
-}) {
+} & MindMapConnection) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { from, to, control1, control2 } = connectionPoints(parent, child);
+  const { from, to, axis, control1, control2 } = connectionPoints(parent, child);
   const left = Math.min(from.x, to.x) - 2;
   const top = Math.min(from.y, to.y) - 2;
   const width = Math.abs(to.x - from.x) + 4;
@@ -64,15 +65,30 @@ export function MindMapConnector({ id, parent, child, primary = false }: {
 
     context.setTransform(pixelsWide / width, 0, 0, pixelsHigh / height, 0, 0);
     context.clearRect(0, 0, width, height);
-    context.strokeStyle = window.getComputedStyle(element).color;
+    context.strokeStyle = connectionColor ?? window.getComputedStyle(element).color;
     context.lineWidth = primary ? 1.75 : 1.25;
     context.lineCap = 'round';
     context.beginPath();
     context.moveTo(startX, startY);
-    context.bezierCurveTo(control1X, control1Y, control2X, control2Y, endX, endY);
+    if (connectionStyle === 'curved') {
+      context.bezierCurveTo(control1X, control1Y, control2X, control2Y, endX, endY);
+    } else {
+      if (connectionStyle === 'elbow') {
+        if (axis === 'x') {
+          const midX = (startX + endX) / 2;
+          context.lineTo(midX, startY);
+          context.lineTo(midX, endY);
+        } else {
+          const midY = (startY + endY) / 2;
+          context.lineTo(startX, midY);
+          context.lineTo(endX, midY);
+        }
+      }
+      context.lineTo(endX, endY);
+    }
     context.stroke();
-  }, [width, height, startX, startY, control1X, control1Y, control2X, control2Y, endX, endY, primary]);
+  }, [width, height, startX, startY, control1X, control1Y, control2X, control2Y, endX, endY, axis, primary, connectionStyle, connectionColor]);
 
   return <canvas ref={canvas} className="mind-map-edge" aria-hidden="true" data-mind-map-edge={id}
-    style={{ left, top, width, height }} />;
+    data-connection-style={connectionStyle} style={{ left, top, width, height, color: connectionColor }} />;
 }

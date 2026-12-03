@@ -2,6 +2,7 @@ import { memoryStorage } from './memoryStorage';
 import { Document, Folder, SpaceType } from '@/types';
 import { INITIAL_DOCUMENTS, INITIAL_FOLDERS } from '@/mocks/mockData';
 import { validateFolderParent } from '@/features/folders/utils/folders';
+import { persistMindMapChanges, readSavedMindMapDocuments } from './mindMapStorage';
 
 const STORAGE_KEYS = {
   DOCUMENTS: 'ghi_chu_noi_bo_documents_v8',
@@ -13,8 +14,14 @@ export const getStoredDocuments = (): Document[] => {
   try {
     const raw = memoryStorage.getItem(STORAGE_KEYS.DOCUMENTS);
     if (!raw) {
-      memoryStorage.setItem(STORAGE_KEYS.DOCUMENTS, JSON.stringify(INITIAL_DOCUMENTS));
-      return JSON.parse(JSON.stringify(INITIAL_DOCUMENTS));
+      const saved = readSavedMindMapDocuments();
+      const savedIds = new Set(saved.map(doc => doc.id));
+      const folders = saved.length ? getStoredFolders() : [];
+      const restored = saved.map(doc => doc.folderId && !folders.some(folder => folder.id === doc.folderId && folder.space === doc.space)
+        ? { ...doc, folderId: null } : doc);
+      const initial = JSON.stringify([...restored, ...INITIAL_DOCUMENTS.filter(doc => !savedIds.has(doc.id))]);
+      memoryStorage.setItem(STORAGE_KEYS.DOCUMENTS, initial);
+      return JSON.parse(initial);
     }
     const docs: Document[] = JSON.parse(raw);
     return docs;
@@ -26,7 +33,9 @@ export const getStoredDocuments = (): Document[] => {
 
 export const saveStoredDocuments = (docs: Document[]): void => {
   try {
+    const before = getStoredDocuments();
     memoryStorage.setItem(STORAGE_KEYS.DOCUMENTS, JSON.stringify(docs));
+    persistMindMapChanges(before, docs);
   } catch (err) {
     console.error('Error saving documents to memoryStorage:', err);
   }
@@ -187,6 +196,7 @@ export const deleteFolderAndReassign = (folderId: string): { folders: Folder[]; 
     throw new Error('Không lưu được thay đổi. Thư mục chưa được xóa; vui lòng thử lại.');
   }
 
+  persistMindMapChanges(previousDocuments, docs);
   return { folders, docs };
 };
 

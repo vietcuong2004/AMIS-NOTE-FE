@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { spreadsheetText } from '@/mocks/excelTemplates';
 import { cellPosition, changeSpreadsheetColumns, changeSpreadsheetRows, columnName, setSpreadsheetCell, spreadsheetValue } from '../utils/spreadsheet';
 import {
@@ -8,6 +8,10 @@ import {
   type SpreadsheetCellClipboard,
   type SpreadsheetCellContextTarget,
 } from './SpreadsheetCellContextMenu';
+import {
+  SpreadsheetInsertDialog,
+  type SpreadsheetInsertDialogState,
+} from './SpreadsheetInsertDialog';
 import type { Block, BlockProperties, SpreadsheetData } from '@/types';
 
 const statusColors: Record<string, string> = {
@@ -16,11 +20,22 @@ const statusColors: Record<string, string> = {
   'Chưa bắt đầu': 'bg-slate-100 text-slate-700',
 };
 
+const DEFAULT_COLUMN_WIDTH = 144;
+const MIN_COLUMN_WIDTH = 64;
+const MAX_COLUMN_WIDTH = 640;
+const DEFAULT_ROW_HEIGHT = 34;
+const MIN_ROW_HEIGHT = 24;
+const MAX_ROW_HEIGHT = 400;
+
+const clampColumnWidth = (width: number) => Math.max(MIN_COLUMN_WIDTH, Math.min(MAX_COLUMN_WIDTH, Math.round(width)));
+const clampRowHeight = (height: number) => Math.max(MIN_ROW_HEIGHT, Math.min(MAX_ROW_HEIGHT, Math.round(height)));
+
 type SheetSelection = { axis: 'row' | 'column'; index: number; anchor: HTMLButtonElement; menuReady: boolean };
 
 export function SpreadsheetGrid({
   sheet, compact = false, minRows = 0, onChange, activeCell, onActiveCell, workbook = false, filter = '', zoom = 100,
   cellClipboard: cellClipboardProp, onCellClipboardChange,
+  insertDialog: insertDialogProp, onInsertDialogChange,
 }: {
   sheet: SpreadsheetData; compact?: boolean; minRows?: number;
   onChange?: (sheet: SpreadsheetData) => void;
@@ -31,6 +46,8 @@ export function SpreadsheetGrid({
   zoom?: number;
   cellClipboard?: SpreadsheetCellClipboard | null;
   onCellClipboardChange?: (entry: SpreadsheetCellClipboard) => void;
+  insertDialog?: SpreadsheetInsertDialogState | null;
+  onInsertDialogChange?: (dialog: SpreadsheetInsertDialogState | null) => void;
 }) {
   const table = useRef<HTMLTableElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -39,8 +56,13 @@ export function SpreadsheetGrid({
   const [selection, setSelection] = useState<SheetSelection | null>(null);
   const [cellMenu, setCellMenu] = useState<SpreadsheetCellContextTarget | null>(null);
   const [internalClipboard, setInternalClipboard] = useState<SpreadsheetCellClipboard | null>(null);
+  const [internalInsertDialog, setInternalInsertDialog] = useState<SpreadsheetInsertDialogState | null>(null);
+  const [resizingColumn, setResizingColumn] = useState<{ index: number; width: number } | null>(null);
+  const [resizingRow, setResizingRow] = useState<{ index: number; height: number } | null>(null);
   const cellClipboard = cellClipboardProp !== undefined ? cellClipboardProp : internalClipboard;
   const setCellClipboard = onCellClipboardChange ?? setInternalClipboard;
+  const insertDialog = insertDialogProp !== undefined ? insertDialogProp : internalInsertDialog;
+  const setInsertDialog = onInsertDialogChange ?? setInternalInsertDialog;
   const [menuPosition, setMenuPosition] = useState({ left: 0, top: 0 });
   const editable = !!onChange;
   const selectedRow = selection?.axis === 'row' ? selection.index : undefined;
@@ -125,32 +147,163 @@ export function SpreadsheetGrid({
     setSelection(null);
   };
 
+  const columnWidthAt = (index: number): number | undefined =>
+    resizingColumn?.index === index ? resizingColumn.width : sheet.columnWidths?.[index];
+  const rowHeightAt = (rowIndex: number) =>
+    resizingRow?.index === rowIndex ? resizingRow.height : sheet.rowHeights?.[rowIndex];
+
+  const commitColumnWidth = (index: number, width: number | undefined) => {
+    if (!onChange) return;
+    const nextWidths = { ...sheet.columnWidths };
+    if (width === undefined) {
+      delete nextWidths[index];
+    } else {
+      nextWidths[index] = clampColumnWidth(width);
+      const allExplicit = sheet.headers.every((_, col) => nextWidths[col] !== undefined);
+      const scale = zoom / 100 || 1;
+      const containerWidth = table.current?.parentElement?.clientWidth
+        ? Math.round(table.current.parentElement.clientWidth / scale)
+        : 0;
+      if (allExplicit && containerWidth > 0 && sheet.headers.length > 1) {
+        const total = 32 + sheet.headers.reduce((sum, _, col) => sum + nextWidths[col], 0);
+        if (total < containerWidth) {
+          const neighbor = index < sheet.headers.length - 1 ? index + 1 : index - 1;
+          nextWidths[neighbor] = clampColumnWidth(nextWidths[neighbor] + (containerWidth - total));
+        }
+      }
+    }
+    onChange({ ...sheet, columnWidths: Object.keys(nextWidths).length ? nextWidths : undefined });
+  };
+
+  const commitRowHeight = (rowIndex: number, height: number | undefined) => {
+    if (!onChange) return;
+    const nextHeights = { ...sheet.rowHeights };
+    if (height === undefined) delete nextHeights[rowIndex];
+    else nextHeights[rowIndex] = clampRowHeight(height);
+    onChange({ ...sheet, rowHeights: Object.keys(nextHeights).length ? nextHeights : undefined });
+  };
+
+  const startColumnResize = (index: number, event: React.MouseEvent<HTMLDivElement>) => {
+    if (!onChange || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const startX = event.clientX;
+    const scale = zoom / 100 || 1;
+    const headerCell = event.currentTarget.closest('th');
+    const measuredWidth = headerCell?.getBoundingClientRect().width;
+    const startWidth = columnWidthAt(index)
+      ?? (measuredWidth && measuredWidth > 0 ? Math.round(measuredWidth / scale) : DEFAULT_COLUMN_WIDTH);
+    let latestWidth = startWidth;
+    setResizingColumn({ index, width: startWidth });
+    const onMove = (moveEvent: MouseEvent) => {
+      latestWidth = clampColumnWidth(startWidth + (moveEvent.clientX - startX) / scale);
+      setResizingColumn({ index, width: latestWidth });
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      setResizingColumn(null);
+      if (latestWidth !== startWidth) commitColumnWidth(index, latestWidth);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const startRowResize = (rowIndex: number, event: React.MouseEvent<HTMLDivElement>) => {
+    if (!onChange || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const startY = event.clientY;
+    const rowEl = event.currentTarget.closest('tr');
+    const measured = rowEl?.getBoundingClientRect().height;
+    const scale = zoom / 100 || 1;
+    const startHeight = sheet.rowHeights?.[rowIndex] ?? (measured ? Math.round(measured / scale) : DEFAULT_ROW_HEIGHT);
+    let latestHeight = startHeight;
+    setResizingRow({ index: rowIndex, height: startHeight });
+    const onMove = (moveEvent: MouseEvent) => {
+      latestHeight = clampRowHeight(startHeight + (moveEvent.clientY - startY) / scale);
+      setResizingRow({ index: rowIndex, height: latestHeight });
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      setResizingRow(null);
+      if (latestHeight !== startHeight) commitRowHeight(rowIndex, latestHeight);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
   const renderRow = (row: string[], rowIndex: number) => {
     const Cell = rowIndex === 0 ? 'th' : 'td';
-    return <tr key={rowIndex}>
+    const customRowHeight = rowHeightAt(rowIndex);
+    return <tr key={rowIndex} style={customRowHeight ? { height: `${customRowHeight}px` } : undefined} data-row-height={customRowHeight}>
       <th scope="row" data-sheet-coordinate-active={activePosition?.row === rowIndex || undefined}
         data-sheet-highlight={selectedRow === rowIndex ? 'row' : undefined}
-        className="bg-[var(--ui-subtle)] text-center font-medium text-[var(--ui-muted)]">
+        style={customRowHeight ? { height: `${customRowHeight}px` } : undefined}
+        className="relative bg-[var(--ui-subtle)] text-center font-medium text-[var(--ui-muted)]">
         {onChange && rowIndex > 0 ? <>
           <button type="button" className="sheet-axis-button" aria-label={`Chọn hàng ${rowIndex + 1}`} aria-pressed={selectedRow === rowIndex}
             onClick={event => selectAxis('row', rowIndex, event.currentTarget)}>{rowIndex + 1}</button>
           <span className="hidden print:inline">{rowIndex + 1}</span>
         </> : rowIndex + 1}
+        {onChange && !compact && (
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label={`Chỉnh chiều cao hàng ${rowIndex + 1}`}
+            tabIndex={0}
+            data-resize-row={rowIndex}
+            onMouseDown={event => startRowResize(rowIndex, event)}
+            onDoubleClick={event => {
+              event.stopPropagation();
+              commitRowHeight(rowIndex, undefined);
+            }}
+            onKeyDown={event => {
+              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+              event.preventDefault();
+              event.stopPropagation();
+              const base = sheet.rowHeights?.[rowIndex] ?? DEFAULT_ROW_HEIGHT;
+              commitRowHeight(rowIndex, base + (event.key === 'ArrowDown' ? 8 : -8));
+            }}
+            className={`absolute right-0 bottom-0 left-0 z-10 h-1.5 cursor-row-resize transition-colors print:hidden ${
+              resizingRow?.index === rowIndex ? 'bg-blue-500' : 'hover:bg-blue-400/70'
+            }`}
+          />
+        )}
       </th>
       {sheet.headers.map((_, column) => {
         const value = row[column] ?? '';
-        const options = rowIndex > 0 ? sheet.columnOptions?.[column] : undefined;
-        const status = options && value ? statusColors[value] : undefined;
         const coordinate = `${columnName(column)}${rowIndex + 1}`;
+        const cellControl = rowIndex > 0 ? sheet.cellControls?.[coordinate] : undefined;
+        const cellLink = sheet.cellLinks?.[coordinate];
+        const options = cellControl?.type === 'dropdown' ? cellControl.options : (rowIndex > 0 ? sheet.columnOptions?.[column] : undefined);
+        const status = options && value ? statusColors[value] : undefined;
         const displayedValue = value.startsWith('=') ? String(spreadsheetValue(sheet, coordinate)) : value;
         const cellStyle = sheet.cellStyles?.[coordinate];
-        const style: React.CSSProperties = {
+        const verticalAlign = cellStyle?.verticalAlign ?? 'middle';
+        const wrapMode = compact ? 'clip' : (cellStyle?.wrap ?? 'overflow');
+        const hasContentOrFill = Boolean(value || cellStyle?.backgroundColor);
+        const cellStyleCss: React.CSSProperties = {
           fontFamily: cellStyle?.font,
           fontSize: cellStyle?.fontSize ? `${cellStyle.fontSize}pt` : undefined,
           fontWeight: cellStyle?.bold === undefined ? undefined : cellStyle.bold ? 700 : 400,
           fontStyle: cellStyle?.italic ? 'italic' : undefined,
           textDecoration: cellStyle?.underline ? 'underline' : undefined,
           textAlign: cellStyle?.align,
+          verticalAlign,
+          color: cellStyle?.color,
+          backgroundColor: cellStyle?.backgroundColor ?? (rowIndex > 0 && hasContentOrFill ? 'var(--ui-surface)' : undefined),
+          ...(customRowHeight ? { height: `${customRowHeight}px` } : undefined),
+        };
+        const fieldStyle: React.CSSProperties = {
+          fontFamily: cellStyleCss.fontFamily,
+          fontSize: cellStyleCss.fontSize,
+          fontWeight: cellStyleCss.fontWeight,
+          fontStyle: cellStyleCss.fontStyle,
+          textDecoration: cellStyleCss.textDecoration,
+          textAlign: cellStyleCss.textAlign,
+          color: cellStyleCss.color,
         };
         const fieldProps = {
           'aria-label': `Ô ${coordinate}`,
@@ -162,10 +315,17 @@ export function SpreadsheetGrid({
             onActiveCell?.(coordinate);
           },
           onBlur: () => setEditingCell(undefined),
-          onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+          onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
             onChange?.(setSpreadsheetCell(sheet, coordinate, event.currentTarget.value)),
         };
-        return <Cell key={column} style={style} data-sheet-active={activeCell === coordinate || undefined} scope={rowIndex === 0 ? 'col' : undefined}
+        const overflowVerticalClass = verticalAlign === 'top' ? 'items-start' : verticalAlign === 'bottom' ? 'items-end' : 'items-center';
+        const overflowAlignClass = cellStyle?.align === 'right' ? 'right-0' : cellStyle?.align === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0';
+        const showOverflowOverlay = !compact && !cellControl && !options && wrapMode === 'overflow' && editingCell !== coordinate && Boolean(displayedValue);
+        const cellWrapClass = wrapMode === 'overflow' ? 'overflow-visible' : 'overflow-hidden';
+        const cellStackClass = hasContentOrFill && wrapMode !== 'overflow' ? 'z-[2]' : '';
+        return <Cell key={column} style={cellStyleCss} data-sheet-active={activeCell === coordinate || undefined} scope={rowIndex === 0 ? 'col' : undefined}
+          data-cell-wrap={wrapMode}
+          data-cell-vertical-align={verticalAlign}
           tabIndex={workbook && !onChange ? 0 : undefined}
           onFocus={workbook && !onChange ? () => onActiveCell?.(coordinate) : undefined}
           onContextMenu={onChange && !compact ? event => {
@@ -175,17 +335,109 @@ export function SpreadsheetGrid({
             onActiveCell?.(coordinate);
             setCellMenu({ coordinate, row: rowIndex, column, x: event.clientX, y: event.clientY });
           } : undefined}
-          data-sheet-highlight={selectedRow === rowIndex ? 'row' : selectedColumn === column ? 'column' : undefined} className={rowIndex === 0
-          ? 'bg-green-100 text-left font-semibold text-green-950' : 'text-[var(--ui-text)]'}>
+          data-sheet-highlight={selectedRow === rowIndex ? 'row' : selectedColumn === column ? 'column' : undefined} className={`relative ${cellWrapClass} ${cellStackClass} ${rowIndex === 0
+          ? 'bg-green-100 text-left font-semibold text-green-950' : 'text-[var(--ui-text)]'}`}>
           {onChange ? <>
-            {options
-              ? <select {...fieldProps} style={style} className={`cell-field ${status ?? ''}`}><option value="">—</option>
-                {value && !options.includes(value) && <option>{value}</option>}
-                {options.map(option => <option key={option}>{option}</option>)}
-              </select>
-              : <input {...fieldProps} style={style} className="cell-field" autoComplete="off" />}
-            <span className="hidden whitespace-pre-wrap px-2 py-1 print:block">{displayedValue}</span>
-          </> : <span className={status ? `rounded px-1.5 py-0.5 ${status}` : undefined}>{displayedValue || '\u00a0'}</span>}
+            {cellControl?.type === 'checkbox'
+              ? <div className="flex min-h-8 items-center justify-center">
+                  <input
+                    type="checkbox"
+                    aria-label={`Ô ${coordinate}`}
+                    data-sheet-cell={coordinate}
+                    checked={value === 'TRUE'}
+                    onFocus={() => {
+                      setSelection(null);
+                      onActiveCell?.(coordinate);
+                    }}
+                    onChange={event => onChange(setSpreadsheetCell(sheet, coordinate, event.currentTarget.checked ? 'TRUE' : 'FALSE'))}
+                    className="h-4 w-4 accent-blue-600 cursor-pointer"
+                  />
+                </div>
+              : options
+              ? <select {...fieldProps} style={fieldStyle} className={`cell-field ${status ?? ''}`}><option value="">—</option>
+                  {value && !options.includes(value) && <option>{value}</option>}
+                  {options.map(option => <option key={option}>{option}</option>)}
+                </select>
+              : wrapMode === 'wrap'
+              ? <div className={cellLink ? 'flex items-start' : undefined}>
+                  <textarea
+                    {...fieldProps}
+                    rows={1}
+                    ref={el => {
+                      if (!el) return;
+                      el.style.height = 'auto';
+                      el.style.height = `${el.scrollHeight}px`;
+                    }}
+                    style={fieldStyle}
+                    title={cellLink?.url}
+                    className={`cell-field resize-none overflow-hidden whitespace-pre-wrap break-words ${cellLink ? 'text-[#0563c1] underline' : ''}`}
+                    autoComplete="off"
+                  />
+                  {cellLink && (
+                    <a
+                      href={cellLink.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Mở liên kết ${cellLink.url}`}
+                      title={cellLink.url}
+                      onMouseDown={event => event.stopPropagation()}
+                      className="mr-1.5 mt-1 shrink-0 rounded p-0.5 text-[#0563c1] hover:bg-blue-50 print:hidden"
+                    >
+                      <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </div>
+              : cellLink
+              ? <div className="relative flex items-center">
+                  <input {...fieldProps} style={fieldStyle} title={cellLink.url} className={`cell-field text-[#0563c1] underline ${showOverflowOverlay ? 'opacity-0 focus:opacity-100' : ''}`} autoComplete="off" />
+                  {showOverflowOverlay && (
+                    <div
+                      data-cell-overflow
+                      aria-hidden="true"
+                      style={fieldStyle}
+                      className={`pointer-events-none absolute inset-y-0 z-[1] flex w-max min-w-full whitespace-nowrap px-2 py-1 text-[#0563c1] underline ${overflowAlignClass} ${overflowVerticalClass}`}
+                    >
+                      {displayedValue}
+                    </div>
+                  )}
+                  <a
+                    href={cellLink.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Mở liên kết ${cellLink.url}`}
+                    title={cellLink.url}
+                    onMouseDown={event => event.stopPropagation()}
+                    className="relative z-[3] mr-1.5 shrink-0 rounded p-0.5 text-[#0563c1] hover:bg-blue-50 print:hidden"
+                  >
+                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              : <div className="relative">
+                  <input
+                    {...fieldProps}
+                    style={fieldStyle}
+                    className={`cell-field whitespace-nowrap ${wrapMode === 'clip' ? 'overflow-hidden text-clip' : ''} ${showOverflowOverlay ? 'opacity-0 focus:opacity-100' : ''}`}
+                    autoComplete="off"
+                  />
+                  {showOverflowOverlay && (
+                    <div
+                      data-cell-overflow
+                      aria-hidden="true"
+                      style={fieldStyle}
+                      className={`pointer-events-none absolute inset-y-0 z-[1] flex w-max min-w-full whitespace-nowrap px-2 py-1 ${overflowAlignClass} ${overflowVerticalClass}`}
+                    >
+                      {displayedValue}
+                    </div>
+                  )}
+                </div>}
+            <span className="hidden whitespace-pre-wrap px-2 py-1 print:block">
+              {cellControl?.type === 'checkbox' ? (value === 'TRUE' ? '☑' : '☐') : displayedValue}
+            </span>
+          </> : cellControl?.type === 'checkbox'
+            ? <span className="flex items-center justify-center"><input type="checkbox" checked={value === 'TRUE'} disabled aria-label={`Ô ${coordinate}`} className="h-4 w-4 accent-blue-600" /></span>
+            : cellLink
+            ? <a href={cellLink.url} target="_blank" rel="noopener noreferrer" className={`text-[#0563c1] underline ${wrapMode === 'wrap' ? 'whitespace-pre-wrap break-words' : 'whitespace-nowrap'}`}>{displayedValue || cellLink.url}</a>
+            : <span className={`${status ? `rounded px-1.5 py-0.5 ${status}` : ''} ${wrapMode === 'wrap' ? 'block whitespace-pre-wrap break-words' : wrapMode === 'clip' ? 'block truncate' : 'block whitespace-nowrap'}`}>{displayedValue || '\u00a0'}</span>}
         </Cell>;
       })}
     </tr>;
@@ -195,29 +447,82 @@ export function SpreadsheetGrid({
   return <div data-spreadsheet className={`overflow-auto rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] ${compact ? 'overflow-hidden' : ''} ${workbook ? 'spreadsheet-workspace-grid' : ''}`}
     onKeyDown={onChange ? event => {
       event.stopPropagation();
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        const coord = (event.target instanceof HTMLElement ? event.target.dataset.sheetCell : undefined) || activeCell || 'A1';
+        event.preventDefault();
+        event.nativeEvent.stopPropagation();
+        setInsertDialog({ kind: 'link', coordinate: coord });
+        return;
+      }
       if (event.key === 'Escape' && selection) {
         selection.anchor.focus();
         setSelection(null);
         return;
       }
-      if (event.key !== 'Enter' || event.nativeEvent.isComposing || !(event.target instanceof HTMLInputElement)) return;
+      if (event.key !== 'Enter' || event.nativeEvent.isComposing || !(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) return;
+      if (event.target instanceof HTMLTextAreaElement && event.altKey) return;
       const field = event.target.dataset.sheetCell?.match(/^([A-Z]+)(\d+)$/);
       if (!field) return;
       event.preventDefault();
       const nextRow = Number(field[2]) + (event.shiftKey ? -1 : 1);
       table.current?.querySelector<HTMLElement>(`[data-sheet-cell="${field[1]}${nextRow}"]`)?.focus();
     } : undefined} onPaste={keepEditing} onCopy={keepEditing} onCut={keepEditing}>
-    <table ref={table} aria-label="Bảng tính" style={zoom === 100 ? undefined : { zoom: zoom / 100 }}
-      className={`spreadsheet-grid w-full border-collapse ${compact ? 'spreadsheet-grid--compact table-fixed' : 'min-w-[650px] text-sm'}`}>
+    <table ref={table} aria-label="Bảng tính"
+      style={{
+        ...(zoom === 100 ? undefined : { zoom: zoom / 100 }),
+        ...(workbook && !compact
+          ? {
+              width: `${32 + sheet.headers.reduce((total, _, index) => total + (columnWidthAt(index) ?? DEFAULT_COLUMN_WIDTH), 0)}px`,
+              minWidth: '100%',
+            }
+          : undefined),
+      }}
+      className={`spreadsheet-grid border-collapse ${compact ? 'spreadsheet-grid--compact w-full table-fixed' : workbook ? 'table-fixed text-sm' : 'w-full min-w-[650px] text-sm'}`}>
+      {workbook && !compact && (
+        <colgroup>
+          <col style={{ width: '2rem' }} />
+          {sheet.headers.map((_, index) => {
+            const explicitWidth = columnWidthAt(index);
+            return <col key={index} style={explicitWidth !== undefined ? { width: `${explicitWidth}px` } : undefined} />;
+          })}
+        </colgroup>
+      )}
       <thead>
         <tr className="bg-[var(--ui-subtle)] text-center text-[var(--ui-muted)]"><th aria-label="Số dòng" />
-          {sheet.headers.map((_, index) => <th key={index} scope="col" className="font-medium"
+          {sheet.headers.map((_, index) => <th key={index} scope="col" className="relative font-medium"
+            data-column-width={columnWidthAt(index) ?? DEFAULT_COLUMN_WIDTH}
             data-sheet-coordinate-active={activePosition?.column === index || undefined}
             data-sheet-highlight={selectedColumn === index ? 'column' : undefined}>
             {onChange ? <>
               <button type="button" className="sheet-axis-button" aria-label={`Chọn cột ${columnName(index)}`} aria-pressed={selectedColumn === index}
                 onClick={event => selectAxis('column', index, event.currentTarget)}>{columnName(index)}</button>
               <span className="hidden print:inline">{columnName(index)}</span>
+              {!compact && (
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label={`Chỉnh độ rộng cột ${columnName(index)}`}
+                  tabIndex={0}
+                  data-resize-column={index}
+                  onMouseDown={event => startColumnResize(index, event)}
+                  onDoubleClick={event => {
+                    event.stopPropagation();
+                    commitColumnWidth(index, undefined);
+                  }}
+                  onKeyDown={event => {
+                    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const scale = zoom / 100 || 1;
+                    const measured = event.currentTarget.closest('th')?.getBoundingClientRect().width;
+                    const base = columnWidthAt(index) ?? (measured && measured > 0 ? Math.round(measured / scale) : DEFAULT_COLUMN_WIDTH);
+                    commitColumnWidth(index, base + (event.key === 'ArrowRight' ? 12 : -12));
+                  }}
+                  className={`absolute top-0 right-0 bottom-0 z-10 w-1.5 cursor-col-resize transition-colors print:hidden ${
+                    resizingColumn?.index === index ? 'bg-blue-500' : 'hover:bg-blue-400/70'
+                  }`}
+                />
+              )}
             </> : columnName(index)}
           </th>)}
         </tr>
@@ -251,7 +556,16 @@ export function SpreadsheetGrid({
         clipboard={cellClipboard}
         onCopyToClipboard={setCellClipboard}
         onUpdateSheet={next => onChange(next)}
+        onOpenInsertDialog={(kind, coordinate) => setInsertDialog({ kind, coordinate })}
         onClose={() => setCellMenu(null)}
+      />
+    )}
+    {onChange && !compact && insertDialog && (
+      <SpreadsheetInsertDialog
+        dialog={insertDialog}
+        sheet={sheet}
+        onUpdateSheet={next => onChange(next)}
+        onClose={() => setInsertDialog(null)}
       />
     )}
   </div>;

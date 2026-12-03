@@ -66,10 +66,23 @@ export interface BlockTableData {
   rows: string[][];
 }
 
+export interface SpreadsheetCellLink {
+  url: string;
+  label?: string;
+}
+
+export type SpreadsheetCellControl =
+  | { type: 'checkbox' }
+  | { type: 'dropdown'; options: string[] };
+
 export interface SpreadsheetData extends BlockTableData {
   columnOptions?: Record<number, string[]>;
   numericColumns?: number[];
   cellStyles?: Record<string, SpreadsheetCellStyle>;
+  cellLinks?: Record<string, SpreadsheetCellLink>;
+  cellControls?: Record<string, SpreadsheetCellControl>;
+  columnWidths?: Record<number, number>;
+  rowHeights?: Record<number, number>;
 }
 
 export interface SpreadsheetCellStyle {
@@ -79,6 +92,10 @@ export interface SpreadsheetCellStyle {
   italic?: boolean;
   underline?: boolean;
   align?: 'left' | 'center' | 'right';
+  verticalAlign?: 'top' | 'middle' | 'bottom';
+  wrap?: 'overflow' | 'wrap' | 'clip';
+  color?: string;
+  backgroundColor?: string;
 }
 
 export interface SpreadsheetTab {
@@ -87,12 +104,35 @@ export interface SpreadsheetTab {
   sheet: SpreadsheetData;
 }
 
+export type MindMapConnectionStyle = 'curved' | 'straight' | 'elbow';
+
+export interface MindMapNodeAppearance {
+  fillEnabled?: boolean;
+  fillColor?: string;
+  fillTransparency?: number;
+  borderEnabled?: boolean;
+  borderColor?: string;
+  borderWidth?: number;
+  borderStyle?: 'solid' | 'dashed' | 'dotted';
+  connectionStyle?: MindMapConnectionStyle;
+  connectionColor?: string;
+  fontFamily?: string;
+  fontSize?: number;
+  textColor?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  align?: 'left' | 'center' | 'right';
+}
+
 export interface MindMapNode {
   id: string;
   label: string;
   note?: string;
   position?: { x: number; y: number };
   size?: { width: number; height: number };
+  appearance?: MindMapNodeAppearance;
   children: MindMapNode[];
 }
 

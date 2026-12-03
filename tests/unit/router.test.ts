@@ -83,6 +83,15 @@ test('page startup returns to private only on refresh and replaces the current h
   }
 });
 
+test('page startup keeps a restorable document URL on refresh', () => {
+  const tab = new TestBrowser('/documents/saved-mind-map');
+  resetLocationAfterReload({ history: tab.history, performance: {
+    getEntriesByType: () => [{ type: 'reload' } as PerformanceNavigationTiming],
+  } }, () => true);
+  assert.equal(tab.location.pathname, '/documents/saved-mind-map');
+  assert.equal(tab.entries.length, 1);
+});
+
 test('click navigation, Back, Forward and duplicate clicks keep URL and page synchronized', () => {
   const tab = new TestBrowser('/library/private'); const router = tab.router();
   const visited: string[] = []; const unsubscribe = router.subscribe(() => visited.push(router.getSnapshot()));

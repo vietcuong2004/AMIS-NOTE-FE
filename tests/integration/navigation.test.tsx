@@ -1,5 +1,6 @@
 import { memoryStorage } from '@/services/storage/memoryStorage';
 import { clearAttachments } from '@/services/storage/attachments';
+import { MIND_MAP_DOCUMENTS_KEY } from '@/services/storage/mindMapStorage';
 import { layoutConfig } from '@/app/config/layoutConfig';
 import { ONBOARDING_DEFERRED_KEY, ONBOARDING_STATUS_KEY, ONBOARDING_STEP_KEY, tourSteps } from '@/features/onboarding/tourSteps';
 import React, { act } from 'react';
@@ -33,6 +34,7 @@ before(async () => {
 
 afterEach(async () => {
   if (root) { await act(async () => root!.unmount()); root = undefined; }
+  window.localStorage.removeItem(MIND_MAP_DOCUMENTS_KEY);
   memoryStorage.clear();
   clearAttachments();
 });
@@ -3050,8 +3052,9 @@ test('Excel workspace calculates formulas and saves formatting and additional sh
   assert(insertMenu);
   assert(workspace().querySelector('[aria-label="In đậm"]'), 'Formatting bar should stay visible when Chèn menu opens');
   assert.deepEqual(
-    Array.from(insertMenu.querySelectorAll(':scope > div > button, :scope > button'), btn => btn.textContent?.trim()),
-    ['Hàng', 'Cột', 'Trang tính'],
+    Array.from(insertMenu.querySelectorAll(':scope > div > button, :scope > button'), btn =>
+      btn.querySelector('span span, span')?.textContent?.trim() ?? btn.textContent?.trim()),
+    ['Hàng', 'Cột', 'Trang tính', 'Đường liên kết', 'Hộp kiểm', 'Trình đơn thả xuống'],
   );
 
   await click(button('Hàng', insertMenu));
@@ -3098,7 +3101,7 @@ test('Excel workspace calculates formulas and saves formatting and additional sh
   assert(cellMenu);
   assert.deepEqual(
     Array.from(cellMenu.querySelectorAll('[role="menuitem"]'), el => el.querySelector('span span, span')?.textContent?.trim() ?? el.textContent?.trim()),
-    ['Cắt', 'Sao chép', 'Dán', 'Dán đặc biệt', 'Chèn 1 hàng lên trên', 'Chèn 1 cột bên trái', 'Chèn ô', 'Xóa hàng', 'Xóa cột', 'Xóa ô'],
+    ['Cắt', 'Sao chép', 'Dán', 'Dán đặc biệt', 'Chèn 1 hàng lên trên', 'Chèn 1 cột bên trái', 'Chèn ô', 'Xóa hàng', 'Xóa cột', 'Xóa ô', 'Đường liên kết', 'Hộp kiểm', 'Trình đơn thả xuống'],
   );
 
   // Copy & Paste via cell context menu
@@ -3124,6 +3127,133 @@ test('Excel workspace calculates formulas and saves formatting and additional sh
   await click(Array.from(cellMenu.querySelectorAll('button')).find(btn => btn.textContent?.includes('Xóa ô')));
   await click(button('Xóa ô và dịch sang trái', cellMenu));
   assert.equal(input('Ô C3').value, 'Minh Anh');
+
+  // Insert link via Chèn menu (and verify Ctrl+K shortcut), checkbox via cell context menu, and dropdown via Chèn menu
+  await act(async () => input('Ô C3').focus());
+  await click(button('Chèn', workspace().querySelector('[aria-label="Nhóm công cụ bảng tính"]')!));
+  await click(Array.from(workspace().querySelectorAll('[role="menu"][aria-label="Menu chèn"] button')).find(btn => btn.textContent?.includes('Đường liên kết')));
+  const linkDialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Chèn đường liên kết"]')!;
+  assert(linkDialog);
+  await setInput(linkDialog.querySelector<HTMLInputElement>('input[aria-label="URL liên kết"]')!, 'https://misa.vn');
+  await setInput(linkDialog.querySelector<HTMLInputElement>('input[aria-label="Nội dung hiển thị"]')!, 'Trang chủ MISA');
+  await click(button('Áp dụng', linkDialog));
+  assert.equal(input('Ô C3').value, 'Trang chủ MISA');
+  assert.equal(workspace().querySelector<HTMLAnchorElement>('a[aria-label="Mở liên kết https://misa.vn/"]')?.getAttribute('href'), 'https://misa.vn/');
+
+  // Ctrl+K on a cell opens the link dialog without opening Spotlight search
+  await act(async () => {
+    input('Ô D3').focus();
+    input('Ô D3').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
+  });
+  assert(document.querySelector('[role="dialog"][aria-label="Chèn đường liên kết"]'));
+  assert.equal(document.querySelector('[aria-label="Danh sách kết quả tìm kiếm"]'), null);
+  await click(button('Hủy', document.querySelector('[role="dialog"][aria-label="Chèn đường liên kết"]')!));
+
+  // Checkbox via cell right-click context menu
+  cellMenu = await rightClickCell('D3');
+  await click(Array.from(cellMenu.querySelectorAll('button')).find(btn => btn.textContent?.includes('Hộp kiểm')));
+  const checkbox = workspace().querySelector<HTMLInputElement>('input[type="checkbox"][data-sheet-cell="D3"]')!;
+  assert(checkbox);
+  assert.equal(checkbox.checked, false);
+  await click(checkbox);
+  assert.equal(checkbox.checked, true);
+
+  // Dropdown via Chèn menu
+  await act(async () => input('Ô E3').focus());
+  await click(button('Chèn', workspace().querySelector('[aria-label="Nhóm công cụ bảng tính"]')!));
+  await click(Array.from(workspace().querySelectorAll('[role="menu"][aria-label="Menu chèn"] button')).find(btn => btn.textContent?.includes('Trình đơn thả xuống')));
+  const dropdownDialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Cấu hình trình đơn thả xuống"]')!;
+  assert(dropdownDialog);
+  const optionsArea = dropdownDialog.querySelector<HTMLTextAreaElement>('textarea[aria-label="Các lựa chọn"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(optionsArea, 'Mới, Đang làm, Xong');
+    optionsArea.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  await click(button('Áp dụng', dropdownDialog));
+  const dropdownSelect = workspace().querySelector<HTMLSelectElement>('select[data-sheet-cell="E3"]')!;
+  assert(dropdownSelect);
+  assert.deepEqual(Array.from(dropdownSelect.options, option => option.textContent), ['—', 'Mới', 'Đang làm', 'Xong']);
+  await act(async () => {
+    dropdownSelect.value = 'Đang làm';
+    dropdownSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+  });
+
+  // Reload and verify hyperlink, checkbox, and dropdown persist
+  await mount(path);
+  await click(button('Theo dõi tiến độ', sheetTabs()));
+  assert.equal(input('Ô C3').value, 'Trang chủ MISA');
+  assert(workspace().querySelector('a[aria-label="Mở liên kết https://misa.vn/"]'));
+  assert.equal(workspace().querySelector<HTMLInputElement>('input[type="checkbox"][data-sheet-cell="D3"]')?.checked, true);
+  assert.equal(workspace().querySelector<HTMLSelectElement>('select[data-sheet-cell="E3"]')?.value, 'Đang làm');
+
+  // Toolbar: Zoom dropdown, Text & Fill color pickers, Vertical align, and Text wrap (overflow / wrap / clip)
+  await click(workspace().querySelector('button[aria-label="Mức thu phóng"]'));
+  const zoomMenu = document.querySelector<HTMLElement>('[role="menu"][aria-label="Chọn mức thu phóng"]')!;
+  assert.deepEqual(Array.from(zoomMenu.querySelectorAll('[role="menuitem"]'), b => b.textContent?.trim()), ['50%', '75%', '90%', '100%', '125%', '150%', '200%']);
+  await click(button('150%', zoomMenu));
+  assert.equal(workspace().querySelector('button[aria-label="Mức thu phóng"]')?.textContent?.trim(), '150%');
+  assert.equal(workspace().querySelector<HTMLTableElement>('table[aria-label="Bảng tính"]')?.style.zoom, '1.5');
+
+  await act(async () => input('Ô B2').focus());
+  await click(workspace().querySelector('button[aria-label="Màu chữ"]'));
+  await click(document.querySelector('[role="dialog"][aria-label="Bảng màu chữ"] button[aria-label="Màu chữ #ff0000"]'));
+  await click(workspace().querySelector('button[aria-label="Màu nền"]'));
+  await click(document.querySelector('[role="dialog"][aria-label="Bảng màu nền"] button[aria-label="Màu nền #fff2cc"]'));
+
+  await click(workspace().querySelector('button[aria-label="Căn dọc"]'));
+  await click(document.querySelector('[role="menu"][aria-label="Tùy chọn căn dọc"] button[aria-label="Căn lên trên"]'));
+
+  // Default wrap is overflow (renders overflow overlay when not focused)
+  assert.equal(input('Ô B2').closest('td')?.getAttribute('data-cell-wrap'), 'overflow');
+  await click(workspace().querySelector('button[aria-label="Xuống dòng tự động"]'));
+  await click(document.querySelector('[role="menu"][aria-label="Tùy chọn xuống dòng"] button[aria-label="Xuống dòng"]'));
+  const wrappedField = workspace().querySelector<HTMLTextAreaElement>('textarea[data-sheet-cell="B2"]')!;
+  assert(wrappedField);
+  assert.equal(wrappedField.closest('td')?.getAttribute('data-cell-wrap'), 'wrap');
+
+  await act(async () => input('Ô C2').focus());
+  await click(workspace().querySelector('button[aria-label="Xuống dòng tự động"]'));
+  await click(document.querySelector('[role="menu"][aria-label="Tùy chọn xuống dòng"] button[aria-label="Cắt"]'));
+  assert.equal(input('Ô C2').closest('td')?.getAttribute('data-cell-wrap'), 'clip');
+
+  // Reload and verify colors, vertical align, and wrap modes persist
+  await mount(path);
+  await click(button('Theo dõi tiến độ', sheetTabs()));
+  const b2Cell = workspace().querySelector('textarea[data-sheet-cell="B2"]')?.closest('td') as HTMLTableCellElement;
+  assert(b2Cell);
+  assert.equal(b2Cell.style.color, 'rgb(255, 0, 0)');
+  assert.equal(b2Cell.style.backgroundColor, 'rgb(255, 242, 204)');
+  assert.equal(b2Cell.getAttribute('data-cell-vertical-align'), 'top');
+  assert.equal(b2Cell.getAttribute('data-cell-wrap'), 'wrap');
+  assert.equal(input('Ô C2').closest('td')?.getAttribute('data-cell-wrap'), 'clip');
+
+  // Column width & row height resizing via drag handles
+  const colHandle = workspace().querySelector<HTMLElement>('[data-resize-column="1"]')!;
+  await act(async () => {
+    colHandle.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 200 }));
+    window.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientX: 260 }));
+    window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true, clientX: 260 }));
+  });
+  assert.equal(workspace().querySelector<HTMLElement>('th[data-column-width]')?.nextElementSibling?.getAttribute('data-column-width'), '204');
+  const gridTable = workspace().querySelector<HTMLTableElement>('table[aria-label="Bảng tính"]')!;
+  assert.equal(gridTable.style.minWidth, '100%');
+  const cols = gridTable.querySelectorAll<HTMLTableColElement>('colgroup col');
+  assert.equal(cols[1]?.style.width, '');
+  assert.equal(cols[2]?.style.width, '204px');
+  assert.equal(cols[3]?.style.width, '');
+
+  const rowHandle = workspace().querySelector<HTMLElement>('[data-resize-row="1"]')!;
+  await act(async () => {
+    rowHandle.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, clientY: 100 }));
+    window.dispatchEvent(new window.MouseEvent('mousemove', { bubbles: true, clientY: 146 }));
+    window.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true, clientY: 146 }));
+  });
+  assert.equal(workspace().querySelector<HTMLElement>('tr[data-row-height]')?.getAttribute('data-row-height'), '80');
+
+  await mount(path);
+  await click(button('Theo dõi tiến độ', sheetTabs()));
+  assert.equal(workspace().querySelectorAll<HTMLElement>('th[data-column-width]')[1]?.getAttribute('data-column-width'), '204');
+  assert.equal(workspace().querySelector<HTMLElement>('tr[data-row-height]')?.getAttribute('data-row-height'), '80');
 });
 
 test('mind map opens on a dedicated canvas and dragging directly from node text saves its position', async () => {
@@ -3203,6 +3333,135 @@ test('mind map connections draw a single Bézier curve tangent to both node edge
   } finally {
     window.HTMLCanvasElement.prototype.getContext = originalContext;
     if (descriptor) Object.defineProperty(window, 'CanvasRenderingContext2D', descriptor);
+    else Reflect.deleteProperty(window, 'CanvasRenderingContext2D');
+  }
+});
+
+test('mind map inspector updates one selected node, previews every edit and restores saved styling after reload', async () => {
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
+  const oldContext = window.HTMLCanvasElement.prototype.getContext;
+  const canvasType = Object.getOwnPropertyDescriptor(window, 'CanvasRenderingContext2D');
+  const strokes = new Map<string, { color: string; line: number; curve: number }>();
+  Object.defineProperty(window, 'CanvasRenderingContext2D', { configurable: true, value: class {} });
+  window.HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
+    const canvas = this;
+    let line = 0, curve = 0;
+    return {
+      strokeStyle: '', setTransform() {}, clearRect() {}, beginPath() {}, moveTo() {},
+      lineTo() { line += 1; }, bezierCurveTo() { curve += 1; },
+      stroke() { strokes.set(canvas.dataset.mindMapEdge!, { color: this.strokeStyle, line, curve }); },
+    };
+  } as unknown as typeof oldContext;
+
+  const inspector = () => document.querySelector<HTMLElement>('aside[aria-label="Tùy chỉnh node"]')!;
+  const canvasNode = (id: string) => document.querySelector<HTMLElement>(`[data-mind-map-node="${id}"]`)!;
+  const card = (id: string) => canvasNode(id).querySelector<HTMLElement>('.mind-map-card')!;
+  const preview = () => inspector().querySelector<HTMLElement>('[data-mind-map-node-preview]')!;
+  const field = (label: string) => (inspector().querySelector(`[aria-label="${label}"]`) ??
+    [...inspector().querySelectorAll('label')].find(item => (item.querySelector('span, strong')?.textContent ?? item.textContent?.trim()) === label)
+      ?.querySelector('input, select, textarea')) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+  const update = async (label: string, value: string) => {
+    const input = field(label);
+    assert(input, label);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!.call(input, value);
+      input.dispatchEvent(new window.Event(input.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    });
+  };
+  const press = (label: string) => click(inspector().querySelector(`button[aria-label="${label}"]`));
+
+  try {
+    await mount('/private/mind-maps');
+    await click(button('Sử dụng mẫu', document.querySelector('[aria-labelledby="mind-map-overview-title"]')!));
+    const path = window.location.pathname;
+    const docId = decodeURIComponent(path.split('/').pop()!);
+    assert.match(inspector().textContent!, /Chọn một node trên sơ đồ/);
+    assert.deepEqual([...inspector().querySelectorAll('[role="tab"]')].map(tab => tab.textContent), ['Kiểu', 'Văn bản']);
+    await click(card('topics'));
+    assert.match(inspector().textContent!, /Đang chọn: Nội dung chính/);
+
+    await press('Màu đề xuất: Xanh lá');
+    assert.equal(card('topics').style.backgroundColor, 'rgb(228, 245, 222)');
+    assert.equal(preview().style.backgroundColor, card('topics').style.backgroundColor);
+    assert.equal(card('decisions').style.backgroundColor, '');
+    await update('Màu nền', '#405060');
+    await update('Độ trong suốt', '35');
+    assert.match(card('topics').style.backgroundColor, /color-mix|rgba/);
+    assert.equal(preview().style.backgroundColor, card('topics').style.backgroundColor);
+    await click(field('Tô màu nền'));
+    assert.equal(card('topics').style.backgroundColor, 'transparent');
+    assert.equal(field('Màu nền').disabled, true);
+    await click(field('Tô màu nền'));
+    await update('Màu đường viền', '#654321');
+    await update('Độ dày', '3');
+    await update('Kiểu đường viền', 'dashed');
+    assert.equal(card('topics').style.borderStyle, 'dashed');
+    assert.equal(preview().style.borderWidth, '3px');
+    await click(field('Hiển thị đường viền'));
+    assert.equal(card('topics').style.borderStyle, 'none');
+    await click(field('Hiển thị đường viền'));
+    await update('Kiểu đường viền', 'dotted');
+    assert.equal(preview().style.borderStyle, 'dotted');
+
+    await update('Màu đường nối', '#663399');
+    await update('Kiểu đường nối', 'straight');
+    assert.deepEqual(strokes.get('topics'), { color: '#663399', line: 1, curve: 0 });
+    await update('Kiểu đường nối', 'elbow');
+    assert.deepEqual(strokes.get('topics'), { color: '#663399', line: 3, curve: 0 });
+    assert.equal(inspector().querySelector('canvas')?.dataset.connectionStyle, 'elbow');
+    assert.equal(strokes.get('decisions')?.curve, 1);
+
+    await click(button('Văn bản', inspector()));
+    await update('Font chữ', 'Georgia');
+    await update('Cỡ chữ', '22');
+    await update('Màu chữ', '#223344');
+    for (const label of ['In đậm', 'In nghiêng', 'Gạch chân', 'Gạch ngang', 'Căn phải']) await press(label);
+    await update('Nội dung văn bản', 'Điều phối cuộc họp');
+    assert.match(inspector().textContent!, /Đang chọn: Điều phối cuộc họp/);
+    assert.equal(canvasNode('topics').querySelector('textarea')?.value, 'Điều phối cuộc họp');
+    assert.equal(preview().textContent, 'Điều phối cuộc họp');
+    for (const styled of [card('topics'), preview()]) {
+      assert.equal(styled.style.fontFamily, 'Georgia');
+      assert.equal(styled.style.fontSize, '22px');
+      assert.equal(styled.style.color, 'rgb(34, 51, 68)');
+      assert.equal(styled.style.fontWeight, '700');
+      assert.equal(styled.style.fontStyle, 'italic');
+      assert.equal(styled.style.textDecorationLine, 'underline line-through');
+      assert.equal(styled.style.textAlign, 'right');
+    }
+
+    await click(card('decisions'));
+    assert.equal(field('Nội dung văn bản').value, 'Quyết định');
+    assert.equal(field('Font chữ').value, '');
+    await click(document.querySelector('[aria-label="Thu gọn tùy chỉnh node"]'));
+    assert.equal(inspector().hidden, true);
+    assert(document.querySelector('.mind-map-inspector-shell[data-collapsed]'));
+    await click(document.querySelector('[aria-label="Mở tùy chỉnh node"]'));
+    assert.equal(inspector().hidden, false);
+    await click(document.querySelector('.mind-map-board'));
+    assert.match(inspector().textContent!, /Chọn một node trên sơ đồ/);
+
+    await act(async () => window.dispatchEvent(new window.Event('beforeunload')));
+    await act(async () => root!.unmount());
+    root = undefined;
+    memoryStorage.clear();
+    await mount(path);
+    const persisted = getStoredDocuments().find(doc => doc.id === docId)!;
+    assert.equal(persisted.blocks[0].properties?.mindMap?.children[0].appearance?.fillTransparency, 35);
+    assert.equal(persisted.blocks[0].properties?.mindMap?.children[1].appearance, undefined);
+    assert.equal(card('topics').style.fontSize, '22px');
+    assert.equal(card('topics').style.borderColor, 'rgb(101, 67, 33)');
+    assert.equal(document.querySelector<HTMLCanvasElement>('canvas[data-mind-map-edge="topics"]')?.dataset.connectionStyle, 'elbow');
+
+    saveStoredDocuments(getStoredDocuments().map(doc => doc.id === docId ? { ...doc, permission: 'viewer' } : doc));
+    await mount(path);
+    assert.equal(inspector(), null);
+    assert.equal(canvasNode('topics').querySelector('textarea'), null);
+    assert.equal(card('topics').textContent, 'Điều phối cuộc họp');
+    assert.equal(card('topics').style.textAlign, 'right');
+  } finally {
+    window.HTMLCanvasElement.prototype.getContext = oldContext;
+    if (canvasType) Object.defineProperty(window, 'CanvasRenderingContext2D', canvasType);
     else Reflect.deleteProperty(window, 'CanvasRenderingContext2D');
   }
 });

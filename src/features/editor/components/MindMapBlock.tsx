@@ -1,6 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { MindMapConnector, type NodeBounds } from './MindMapConnector';
+import { MindMapNodeInspector } from './MindMapNodeInspector';
+import { mindMapCardStyle, mindMapConnection, type MindMapConnection } from '../utils/mindMapAppearance';
 import { mindMapNodeText, mindMapText } from '@/mocks/mindMapTemplates';
 import type { Block, BlockProperties, MindMapNode } from '@/types';
 
@@ -55,6 +57,12 @@ function StaticMindMap({ root }: { root: MindMapNode }) {
     const element = tree.current;
     if (!element) return;
     const cards = Array.from(element.querySelectorAll<HTMLElement>('[data-preview-node]'));
+    const connections = new Map<string, MindMapConnection>();
+    const collectConnections = (node: MindMapNode, parent?: MindMapNode) => {
+      connections.set(node.id, mindMapConnection(node, parent?.id === root.id ? parent : undefined));
+      node.children.forEach(child => collectConnections(child, node));
+    };
+    collectConnections(root);
     const measure = () => {
       const origin = element.getBoundingClientRect();
       if (!origin.width || !origin.height) return;
@@ -67,7 +75,7 @@ function StaticMindMap({ root }: { root: MindMapNode }) {
         const parentId = card.dataset.previewParent;
         const parent = parentId ? bounds.get(parentId) : undefined;
         const child = bounds.get(id);
-        return parent && child ? [{ id, parent, child, primary: parentId === root.id }] : [];
+        return parent && child ? [{ id, parent, child, primary: parentId === root.id, ...connections.get(id) }] : [];
       }));
     };
     measure();
@@ -85,7 +93,7 @@ function StaticMindMap({ root }: { root: MindMapNode }) {
 
   const renderNode = (node: MindMapNode, parentId?: string): React.ReactNode => (
     <div className="mind-map-node">
-      <div className="mind-map-card" data-preview-node={node.id} data-preview-parent={parentId}>
+      <div className="mind-map-card" data-preview-node={node.id} data-preview-parent={parentId} style={mindMapCardStyle(node, !parentId)}>
         <span className="mind-map-text">{mindMapNodeText(node)}</span>
       </div>
       {node.children.length > 0 && <ul className="mind-map-children">
@@ -117,6 +125,7 @@ function MindMapBoard({ root, fullscreen, onChange }: Omit<MindMapProps, 'previe
   const resizeGesture = useRef<(NodeResize & { pointerId: number; start: Point }) | null>(null);
   const [dragged, setDragged] = useState<{ id: string; position: Point } | null>(null);
   const [resizing, setResizing] = useState<NodeResize | null>(null);
+  const [selectedId, setSelectedId] = useState<string>();
   const [heights, setHeights] = useState<Map<string, number>>(() => new Map());
   useLayoutEffect(() => {
     const nodes = Array.from(board.current?.querySelectorAll<HTMLElement>('[data-mind-map-node]') ?? []);
@@ -132,6 +141,7 @@ function MindMapBoard({ root, fullscreen, onChange }: Omit<MindMapProps, 'previe
 
   const placed = layoutMindMap(root, heights, resizing);
   const positions = new Map(placed.map(entry => [entry.node.id, dragged?.id === entry.node.id ? { ...entry, position: dragged.position } : entry]));
+  const selected = selectedId ? positions.get(selectedId) : undefined;
   const width = Math.max(...placed.map(entry => Math.max(entry.position.x, positions.get(entry.node.id)!.position.x) + entry.width)) + boardInset;
   const height = Math.max(...placed.map(entry => Math.max(entry.position.y, positions.get(entry.node.id)!.position.y) + entry.height)) + boardInset;
 
@@ -167,14 +177,16 @@ function MindMapBoard({ root, fullscreen, onChange }: Omit<MindMapProps, 'previe
     setDragged(null);
   };
 
-  return <div className={`mind-map-canvas${fullscreen ? ' mind-map-canvas--page' : ''}`} aria-label={fullscreen ? 'Vùng vẽ sơ đồ tư duy' : undefined}>
+  const canvas = <div className={`mind-map-canvas${fullscreen ? ' mind-map-canvas--page' : ''}`} aria-label={fullscreen ? 'Vùng vẽ sơ đồ tư duy' : undefined}
+    onClick={event => { if (event.target === event.currentTarget || event.target === board.current) setSelectedId(undefined); }}>
     <div ref={board} className="mind-map-board print:hidden" data-mind-map={root.id}
       style={{ width, height }}
       onKeyDown={keepNativeEditing} onCopy={keepNativeEditing} onCut={keepNativeEditing} onPaste={keepNativeEditing}>
       {placed.map(({ node, parentId }) => {
         if (!parentId) return null;
         return <MindMapConnector key={node.id} id={node.id} parent={nodeBounds(positions.get(parentId)!)}
-          child={nodeBounds(positions.get(node.id)!)} primary={parentId === root.id} />;
+          child={nodeBounds(positions.get(node.id)!)} primary={parentId === root.id}
+          {...mindMapConnection(node, parentId === root.id ? root : undefined)} />;
       })}
       {placed.map(({ node, parentId, position, width, height }) => {
         const isRoot = !parentId;
@@ -184,6 +196,9 @@ function MindMapBoard({ root, fullscreen, onChange }: Omit<MindMapProps, 'previe
         return <div key={node.id} className="mind-map-board-node" data-mind-map-node={node.id}
           data-map-root={isRoot || undefined} data-dragging={dragged?.id === node.id || undefined}
           data-resizing={resizing?.id === node.id || undefined} data-movable={!!onChange || undefined}
+          data-selected={!!onChange && selectedId === node.id || undefined}
+          onFocus={onChange ? () => setSelectedId(node.id) : undefined}
+          onClick={onChange ? event => { if (!(event.target as Element).closest('button')) setSelectedId(node.id); } : undefined}
           onPointerDown={event => {
             const target = event.target;
             const rect = board.current?.getBoundingClientRect();
@@ -221,7 +236,7 @@ function MindMapBoard({ root, fullscreen, onChange }: Omit<MindMapProps, 'previe
           onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag}
           onDragStart={event => event.preventDefault()}
           style={{ left: visiblePosition.x, top: visiblePosition.y, width }}>
-          <div className="mind-map-card" style={{ minHeight: resizing?.id === node.id ? resizing.size.height : node.size?.height }}>
+          <div className="mind-map-card" style={{ ...mindMapCardStyle(node, isRoot), minHeight: resizing?.id === node.id ? resizing.size.height : node.size?.height }}>
             {onChange ? <div className="mind-map-textbox" data-content={text}>
               <textarea value={text} rows={1} placeholder="Nhập nội dung…"
                 aria-label={isRoot ? 'Chủ đề cuộc họp' : `Nội dung ${name}`}
@@ -280,6 +295,14 @@ function MindMapBoard({ root, fullscreen, onChange }: Omit<MindMapProps, 'previe
       })}
     </div>
     <div className="hidden print:block"><StaticMindMap root={root} /></div>
+  </div>;
+
+  return <div className={`mind-map-workspace${fullscreen ? ' mind-map-workspace--page' : ''}`}>
+    {canvas}
+    {onChange && <MindMapNodeInspector node={selected?.node} isRoot={selected?.node.id === root.id}
+      connection={selected ? mindMapConnection(selected.node, selected.parentId === root.id ? root : undefined) : undefined}
+      onAppearanceChange={patch => { if (selected) update(selected.node.id, node => ({ ...node, appearance: { ...node.appearance, ...patch } })); }}
+      onTextChange={label => { if (selected) update(selected.node.id, node => ({ ...node, label, note: undefined })); }} />}
   </div>;
 }
 

@@ -1,11 +1,14 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  CircleChevronDown,
   ClipboardList,
   ClipboardPaste,
   Copy,
+  Link2,
   Plus,
   Scissors,
+  SquareCheck,
   Trash2,
 } from 'lucide-react';
 import type { SpreadsheetCellStyle, SpreadsheetData } from '@/types';
@@ -13,6 +16,7 @@ import {
   changeSpreadsheetColumns,
   changeSpreadsheetRows,
   setSpreadsheetCell,
+  setSpreadsheetCellControl,
   shiftSpreadsheetColumnCell,
   shiftSpreadsheetRowCell,
   spreadsheetCell,
@@ -39,6 +43,7 @@ interface SpreadsheetCellContextMenuProps {
   clipboard: SpreadsheetCellClipboard | null;
   onCopyToClipboard: (entry: SpreadsheetCellClipboard) => void;
   onUpdateSheet: (next: SpreadsheetData) => void;
+  onOpenInsertDialog: (kind: 'link' | 'dropdown', coordinate: string) => void;
   onClose: () => void;
 }
 
@@ -59,6 +64,7 @@ export function SpreadsheetCellContextMenu({
   clipboard,
   onCopyToClipboard,
   onUpdateSheet,
+  onOpenInsertDialog,
   onClose,
 }: SpreadsheetCellContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
@@ -431,6 +437,60 @@ export function SpreadsheetCellContextMenu({
           </div>
         )}
       </div>
+
+      <div role="separator" className="my-1 border-t border-[var(--ui-border)]" />
+
+      <button
+        type="button"
+        role="menuitem"
+        onMouseEnter={() => setSubmenu(null)}
+        onClick={() => {
+          onOpenInsertDialog('link', target.coordinate);
+          onClose();
+        }}
+        className={itemClass}
+      >
+        <span className="flex items-center gap-3">
+          <Link2 aria-hidden="true" className="h-4 w-4 text-[var(--ui-muted)]" />
+          <span>Đường liên kết</span>
+        </span>
+        <span className="text-xs text-[var(--ui-muted)]">Ctrl+K</span>
+      </button>
+
+      <button
+        type="button"
+        role="menuitem"
+        disabled={target.row === 0}
+        onMouseEnter={() => setSubmenu(null)}
+        onClick={() => {
+          const isCheckbox = sheet.cellControls?.[target.coordinate]?.type === 'checkbox';
+          onUpdateSheet(setSpreadsheetCellControl(sheet, target.coordinate, isCheckbox ? null : { type: 'checkbox' }));
+          onClose();
+        }}
+        className={itemClass}
+      >
+        <span className="flex items-center gap-3">
+          <SquareCheck aria-hidden="true" className="h-4 w-4 text-[var(--ui-muted)]" />
+          <span>Hộp kiểm</span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        role="menuitem"
+        disabled={target.row === 0}
+        onMouseEnter={() => setSubmenu(null)}
+        onClick={() => {
+          onOpenInsertDialog('dropdown', target.coordinate);
+          onClose();
+        }}
+        className={itemClass}
+      >
+        <span className="flex items-center gap-3">
+          <CircleChevronDown aria-hidden="true" className="h-4 w-4 text-[var(--ui-muted)]" />
+          <span>Trình đơn thả xuống</span>
+        </span>
+      </button>
     </div>,
     document.body,
   );

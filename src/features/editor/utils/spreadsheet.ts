@@ -1,4 +1,4 @@
-import type { SpreadsheetData } from '@/types';
+import type { SpreadsheetCellControl, SpreadsheetCellLink, SpreadsheetData } from '@/types';
 
 export function columnName(index: number): string {
   let name = '';
@@ -93,6 +93,14 @@ export function spreadsheetValue(sheet: SpreadsheetData, address: string, trail 
   }
 }
 
+function remapRecord<T>(record: Record<string, T> | undefined, mapAddress: (address: string) => string | undefined) {
+  if (!record) return undefined;
+  return Object.fromEntries(Object.entries(record).flatMap(([address, value]) => {
+    const next = mapAddress(address);
+    return next ? [[next, value]] : [];
+  }));
+}
+
 function remapCells(sheet: SpreadsheetData, target: (row: number, column: number) => string | undefined): SpreadsheetData {
   const mapAddress = (address: string) => {
     const cell = cellPosition(address);
@@ -118,18 +126,61 @@ function remapCells(sheet: SpreadsheetData, target: (row: number, column: number
     ...sheet,
     headers: sheet.headers.map(mapFormula),
     rows: sheet.rows.map(row => row.map(mapFormula)),
-    cellStyles: sheet.cellStyles && Object.fromEntries(Object.entries(sheet.cellStyles).flatMap(([address, style]) => {
-      const next = mapAddress(address);
-      return next ? [[next, style]] : [];
-    })),
+    cellStyles: remapRecord(sheet.cellStyles, mapAddress),
+    cellLinks: remapRecord(sheet.cellLinks, mapAddress),
+    cellControls: remapRecord(sheet.cellControls, mapAddress),
   };
+}
+
+/** Sets or removes a hyperlink on a spreadsheet cell and updates its display text. */
+export function setSpreadsheetCellLink(
+  sheet: SpreadsheetData,
+  address: string,
+  link: SpreadsheetCellLink | null,
+): SpreadsheetData {
+  const cellLinks = { ...sheet.cellLinks };
+  if (!link) {
+    delete cellLinks[address];
+    return { ...sheet, cellLinks };
+  }
+  const text = link.label?.trim() || link.url;
+  cellLinks[address] = { url: link.url, label: text };
+  return { ...setSpreadsheetCell(sheet, address, text), cellLinks };
+}
+
+/** Sets or removes an inline control (checkbox or dropdown) on a spreadsheet cell. */
+export function setSpreadsheetCellControl(
+  sheet: SpreadsheetData,
+  address: string,
+  control: SpreadsheetCellControl | null,
+): SpreadsheetData {
+  const cellControls = { ...sheet.cellControls };
+  if (!control) {
+    delete cellControls[address];
+    return { ...sheet, cellControls };
+  }
+  cellControls[address] = control;
+  if (control.type === 'checkbox') {
+    const current = spreadsheetCell(sheet, address).trim().toUpperCase();
+    const checkedValue = current === 'TRUE' || current === '1' ? 'TRUE' : 'FALSE';
+    return { ...setSpreadsheetCell(sheet, address, checkedValue), cellControls };
+  }
+  const current = spreadsheetCell(sheet, address);
+  const nextValue = control.options.includes(current) ? current : '';
+  return { ...setSpreadsheetCell(sheet, address, nextValue), cellControls };
 }
 
 export function changeSpreadsheetRows(sheet: SpreadsheetData, index: number, remove = false): SpreadsheetData {
   const change = remove ? -1 : 1;
   const rows = remove ? sheet.rows.filter((_, position) => position !== index)
     : [...sheet.rows.slice(0, index), sheet.headers.map(() => ''), ...sheet.rows.slice(index)];
-  return remapCells({ ...sheet, rows }, (row, column) => {
+  const rowHeights = sheet.rowHeights && Object.fromEntries(Object.entries(sheet.rowHeights).flatMap(([key, height]) => {
+    const rowIndex = Number(key);
+    if (remove && rowIndex === index + 1) return [];
+    const nextIndex = rowIndex >= index + 1 ? rowIndex + change : rowIndex;
+    return [[nextIndex, height]];
+  }));
+  return remapCells({ ...sheet, rows, rowHeights }, (row, column) => {
     if (remove && row === index + 1) return;
     return `${columnName(column)}${row + 1 + (row >= index + 1 ? change : 0)}`;
   });
@@ -146,6 +197,10 @@ export function changeSpreadsheetColumns(sheet: SpreadsheetData, index: number, 
     columnOptions: sheet.columnOptions && Object.fromEntries(order.flatMap((column, target) => {
       const options = column === null ? undefined : sheet.columnOptions?.[column];
       return options ? [[target, options]] : [];
+    })),
+    columnWidths: sheet.columnWidths && Object.fromEntries(order.flatMap((column, target) => {
+      const width = column === null ? undefined : sheet.columnWidths?.[column];
+      return width !== undefined ? [[target, width]] : [];
     })),
     numericColumns: sheet.numericColumns && order.flatMap((column, target) =>
       column !== null && sheet.numericColumns?.includes(column) ? [target] : []),
