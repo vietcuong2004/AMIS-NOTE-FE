@@ -115,8 +115,8 @@ export function spreadsheetTabs(block: Block): SpreadsheetTab[] {
   return [{ id: 'primary', name: block.properties?.spreadsheetName || 'Bảng 1', sheet }, ...(block.properties?.spreadsheetTabs ?? [])];
 }
 
-export function SpreadsheetWorkspace({ block, title, readOnly, saved, onChange }: {
-  block: Block; title: string; readOnly: boolean; saved: boolean;
+export function SpreadsheetWorkspace({ block, title, readOnly, saved, statusText, onChange }: {
+  block: Block; title: string; readOnly: boolean; saved: boolean; statusText?: string;
   onChange: (content: string, properties: BlockProperties) => void;
 }) {
   const tabs = spreadsheetTabs(block);
@@ -250,8 +250,15 @@ export function SpreadsheetWorkspace({ block, title, readOnly, saved, onChange }
     <header className="flex min-w-0 shrink-0 items-center gap-3 border-b border-[var(--ui-border)] px-4 py-3 sm:px-6">
       <span className="rounded-lg bg-green-100 p-2 text-green-800 print:hidden"><FileSpreadsheet aria-hidden="true" className="h-5 w-5" /></span>
       <h1 className="truncate text-xl font-bold sm:text-2xl" title={title}>{title}</h1>
-      <span className="flex shrink-0 items-center gap-1 rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-800 print:hidden" role="status">
-        {saved && <Check aria-hidden="true" className="h-3.5 w-3.5" />}{saved ? 'Đã lưu' : 'Đang lưu…'}
+      <span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-medium print:hidden ${
+        statusText === 'Chưa lưu'
+          ? 'bg-amber-100 text-amber-800'
+          : statusText === 'Chế độ xem'
+            ? 'bg-[var(--ui-subtle)] text-[var(--ui-muted)] border border-[var(--ui-border)]'
+            : 'bg-green-100 text-green-800'
+      }`} role="status">
+        {!statusText && saved && <Check aria-hidden="true" className="h-3.5 w-3.5" />}
+        {statusText ?? (saved ? 'Đã lưu' : 'Đang lưu…')}
       </span>
     </header>
 

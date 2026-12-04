@@ -64,6 +64,9 @@ export interface BlockAgendaItem {
 export interface BlockTableData {
   headers: string[];
   rows: string[][];
+  columnWidths?: Record<number, number>;
+  rowHeights?: Record<number, number>;
+  cellInlineLinks?: Record<string, InlineLink[]>;
 }
 
 export interface SpreadsheetCellLink {

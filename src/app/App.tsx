@@ -2,6 +2,8 @@ import { memoryStorage } from '@/services/storage/memoryStorage';
 import { MIND_MAP_TEMPLATES } from '@/mocks/mindMapTemplates';
 import { EXCEL_TEMPLATES } from '@/mocks/excelTemplates';
 import React, { useState, useEffect } from 'react';
+import { OnboardingTour } from '@/features/onboarding/OnboardingTour';
+import { UnsavedChangesDialog } from '@/features/documents/components/UnsavedChangesDialog';
 import {
   Document,
   Block,
@@ -9,6 +11,7 @@ import {
   QuickNote,
   SpaceType,
   UserRole,
+  ViewState,
 } from '@/types';
 import {
   getStoredDocuments,
@@ -42,7 +45,6 @@ import { SpotlightSearchModal } from '@/features/search/components/SpotlightSear
 import { ImportDocumentModal } from '@/features/import/components/ImportDocumentModal';
 import { QuickNoteModal } from '@/features/quick-notes/components/QuickNoteModal';
 import { getQuickNoteDisplayTitle } from '@/features/quick-notes/utils/quickNotes';
-import { OnboardingTour } from '@/features/onboarding/OnboardingTour';
 import { useOnboardingTour } from '@/features/onboarding/useOnboardingTour';
 import { AppPages } from './AppPages';
 import { useAppRouter } from './router/useAppRouter';
@@ -56,7 +58,7 @@ export default function App() {
   const ActiveSidebar = useSidebar2 ? Sidebar2 : Sidebar;
   const [documents, setDocuments] = useState<Document[]>(getStoredDocuments);
   const [folders, setFolders] = useState<Folder[]>(getStoredFolders);
-  const { view: viewState, navigate } = useAppRouter();
+  const { view: viewState, navigate: rawNavigate } = useAppRouter();
   const { theme, setTheme } = useTheme();
   const tour = useOnboardingTour();
   const tourActive = tour.phase !== null;
@@ -88,6 +90,14 @@ export default function App() {
   const [folderToDelete, setFolderToDelete] = useState<Folder | null>(null);
   const [newFolderId, setNewFolderId] = useState<string | null>(null);
   const [newDocumentId, setNewDocumentId] = useState<string | null>(null);
+  const [initialEditDocId, setInitialEditDocId] = useState<string | null>(null);
+  const [dirtyDocumentIds, setDirtyDocumentIds] = useState<string[]>([]);
+  const [pendingLeaveAction, setPendingLeaveAction] = useState<
+    | { kind: 'navigate'; view: ViewState }
+    | { kind: 'close_tab'; docId: string }
+    | null
+  >(null);
+  const manualSaveRef = React.useRef<{ save: () => boolean; discard: () => void } | null>(null);
 
   const [chatModalOpen, setChatModalOpen] = useState(false);
   const [quickNoteOpen, setQuickNoteOpen] = useState(false);
@@ -176,9 +186,9 @@ export default function App() {
     if (viewState.type === 'document' && viewState.documentId === docId) {
       const remainingDocs = newDocs.filter((d) => !d.isTrash);
       if (remainingDocs.length > 0) {
-        navigate({ type: 'document', documentId: remainingDocs[0].id });
+        rawNavigate({ type: 'document', documentId: remainingDocs[0].id });
       } else {
-        navigate({ type: 'library' });
+        rawNavigate({ type: 'library' });
       }
     }
   };
@@ -350,7 +360,8 @@ export default function App() {
       addToast('Không lưu được tài liệu. Bộ nhớ trình duyệt có thể đã đầy.', 'error'); return;
     }
     setDocuments(newDocs);
-    navigate({ type: 'document', documentId: newDocId });
+    if (newDoc.space === 'company') setInitialEditDocId(newDocId);
+    rawNavigate({ type: 'document', documentId: newDocId });
     setCurrentRole('owner');
     addToast(`Đã tạo "${newDoc.title}"`);
   };
@@ -366,7 +377,8 @@ export default function App() {
     if (!getStoredDocuments().some(doc => doc.id === imported.id)) throw new Error('Không lưu được tài liệu.');
     setDocuments(saved);
     setCurrentRole('owner');
-    navigate({ type: 'document', documentId: imported.id });
+    if (imported.space === 'company') setInitialEditDocId(imported.id);
+    rawNavigate({ type: 'document', documentId: imported.id });
     setShowImportModal(false);
     addToast(`Đã nhập "${title}"`);
   };
@@ -407,7 +419,8 @@ export default function App() {
     const newDocs = upsertDocument(newDoc);
     setDocuments(newDocs);
     setNewDocumentId(newDocId);
-    navigate({ type: 'document', documentId: newDocId });
+    if (space === 'company') setInitialEditDocId(newDocId);
+    rawNavigate({ type: 'document', documentId: newDocId });
     addToast('Đã tạo ghi chú mới');
   };
 
@@ -544,12 +557,103 @@ export default function App() {
     addToast('Đã xóa thư mục và chuyển nội dung lên cấp cha.');
   };
 
+  const OPEN_TABS_KEY = 'misa_open_document_tabs';
+  const [openTabIds, setOpenTabIds] = useState<string[]>(() => {
+    try {
+      const saved = memoryStorage.getItem(OPEN_TABS_KEY);
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+
   // Active document
   const activeDocument =
     viewState.type === 'document'
       ? documents.find((d) => d.id === viewState.documentId && !d.isTrash)
       : null;
   const activeDocId = activeDocument?.id ?? null;
+
+  useEffect(() => {
+    setOpenTabIds((prev) => {
+      const validPrev = prev.filter((id) => documents.some((doc) => doc.id === id && !doc.isTrash));
+      const next = activeDocId && !validPrev.includes(activeDocId) ? [...validPrev, activeDocId] : validPrev;
+      const unchanged = next.length === prev.length && next.every((id, index) => id === prev[index]);
+      if (unchanged) return prev;
+      memoryStorage.setItem(OPEN_TABS_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, [activeDocId, documents]);
+
+  const openTabs = React.useMemo(() => {
+    const validDocs = openTabIds
+      .map((id) => documents.find((doc) => doc.id === id && !doc.isTrash))
+      .filter((doc): doc is Document => Boolean(doc));
+    if (activeDocument && !validDocs.some((doc) => doc.id === activeDocument.id)) {
+      return [...validDocs, activeDocument];
+    }
+    return validDocs;
+  }, [openTabIds, documents, activeDocument]);
+
+  const handleDirtyChange = React.useCallback((docId: string, dirty: boolean) => {
+    setDirtyDocumentIds((prev) => {
+      const exists = prev.includes(docId);
+      if (dirty && !exists) return [...prev, docId];
+      if (!dirty && exists) return prev.filter((id) => id !== docId);
+      return prev;
+    });
+  }, []);
+
+  const navigate = (nextView: ViewState) => {
+    if (
+      viewState.type === 'document' &&
+      nextView.type === 'document' &&
+      nextView.documentId === viewState.documentId
+    ) {
+      return;
+    }
+    if (activeDocId && dirtyDocumentIds.includes(activeDocId)) {
+      setPendingLeaveAction({ kind: 'navigate', view: nextView });
+      return;
+    }
+    rawNavigate(nextView);
+  };
+
+  const handleSelectTab = (documentId: string) => {
+    navigate({ type: 'document', documentId });
+  };
+
+  const executeCloseTab = (documentId: string) => {
+    const currentIds = openTabs.map((doc) => doc.id);
+    const closedIndex = currentIds.indexOf(documentId);
+    const remainingIds = currentIds.filter((id) => id !== documentId);
+    memoryStorage.setItem(OPEN_TABS_KEY, JSON.stringify(remainingIds));
+    setOpenTabIds(remainingIds);
+
+    if (viewState.type === 'document' && viewState.documentId === documentId) {
+      if (remainingIds.length > 0) {
+        const nextId = remainingIds[Math.min(Math.max(closedIndex, 0), remainingIds.length - 1)];
+        rawNavigate({ type: 'document', documentId: nextId });
+        return;
+      }
+      const closedDoc = documents.find((doc) => doc.id === documentId);
+      if (closedDoc?.folderId && folders.some((folder) => folder.id === closedDoc.folderId)) {
+        rawNavigate({ type: 'folder', folderId: closedDoc.folderId });
+      } else {
+        rawNavigate({ type: 'space_root', space: closedDoc?.space ?? 'personal' });
+      }
+    }
+  };
+
+  const handleCloseTab = (documentId: string) => {
+    if (documentId === activeDocId && dirtyDocumentIds.includes(documentId)) {
+      setPendingLeaveAction({ kind: 'close_tab', docId: documentId });
+      return;
+    }
+    executeCloseTab(documentId);
+  };
 
   useEffect(() => {
     setIsDocumentFullscreen(false);
@@ -666,6 +770,14 @@ export default function App() {
           editor={{ folders, onUpdateDocument: handleUpdateDocument, onNavigate: navigate,
             onSoftDeleteDocument: handleSoftDeleteDocument, onToggleFavorite: handleToggleFavorite,
             onMoveDocumentRequest: setMoveModalDoc, onToast: addToast,
+            openTabs,
+            dirtyDocumentIds,
+            onSelectTab: handleSelectTab,
+            onCloseTab: handleCloseTab,
+            startInEditMode: viewState.type === 'document' && initialEditDocId === viewState.documentId,
+            onStartInEditModeHandled: () => setInitialEditDocId(null),
+            onDirtyChange: handleDirtyChange,
+            manualSaveRef,
             autoFocusTitle: viewState.type === 'document' && newDocumentId === viewState.documentId,
             onAutoFocusTitleHandled: () => setNewDocumentId(null),
             isFullscreen,
@@ -782,6 +894,30 @@ export default function App() {
         onClose={() => setQuickNoteOpen(false)}
         onToast={addToast}
         onSaveToWorkspace={handleSaveQuickNoteToWorkspace}
+      />
+
+      {/* Unsaved Changes Confirmation Dialog for Company Workspace */}
+      <UnsavedChangesDialog
+        isOpen={!!pendingLeaveAction}
+        documentTitle={activeDocument?.title || 'Không có tiêu đề'}
+        mode="leave"
+        onSaveAndContinue={() => {
+          const saved = manualSaveRef.current?.save() ?? true;
+          if (!saved || !pendingLeaveAction) return;
+          const action = pendingLeaveAction;
+          setPendingLeaveAction(null);
+          if (action.kind === 'close_tab') executeCloseTab(action.docId);
+          else rawNavigate(action.view);
+        }}
+        onDiscard={() => {
+          manualSaveRef.current?.discard();
+          if (!pendingLeaveAction) return;
+          const action = pendingLeaveAction;
+          setPendingLeaveAction(null);
+          if (action.kind === 'close_tab') executeCloseTab(action.docId);
+          else rawNavigate(action.view);
+        }}
+        onStay={() => setPendingLeaveAction(null)}
       />
 
       {/* Notification Toast Container */}

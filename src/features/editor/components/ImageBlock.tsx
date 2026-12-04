@@ -18,7 +18,7 @@ export function ImageBlock({ block, readOnly, onChange }: {
   const fileInput = useRef<HTMLInputElement>(null);
   const linkInput = useRef<HTMLInputElement>(null);
   const reader = useRef<FileReader | null>(null);
-  const safeUrl = /^https?:\/\//i.test(url) || /^data:image\/[\w+.-]+;base64,/i.test(url) ? url : '';
+  const safeUrl = /^https?:\/\//i.test(url) || /^data:image\/[\w+.-]+;base64,/i.test(url) || (url.startsWith('/') && !url.startsWith('//')) ? url : '';
   useEffect(() => { setFailed(false); setDownloadError(''); }, [url]);
   useEffect(() => () => reader.current?.abort(), []);
   useEffect(() => {

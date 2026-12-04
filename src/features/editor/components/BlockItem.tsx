@@ -37,6 +37,7 @@ interface BlockItemProps {
   index: number;
   totalBlocks: number;
   userRole: UserRole;
+  readOnly?: boolean;
   isDragging?: boolean;
   isDragOver?: boolean;
   isBlockSelected?: boolean;
@@ -66,6 +67,7 @@ export const BlockItem: React.FC<BlockItemProps> = ({
   index,
   totalBlocks,
   userRole,
+  readOnly = false,
   isDragging = false,
   isDragOver = false,
   isBlockSelected = false,
@@ -89,7 +91,7 @@ export const BlockItem: React.FC<BlockItemProps> = ({
   onDropBlock,
   onDragEndBlock,
 }) => {
-  const isReadOnly = userRole === 'viewer' || userRole === 'commenter';
+  const isReadOnly = readOnly || userRole === 'viewer' || userRole === 'commenter';
   const showBlockSelection = isBlockSelected && block.type !== 'mind_map';
   const [showMenu, setShowMenu] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);

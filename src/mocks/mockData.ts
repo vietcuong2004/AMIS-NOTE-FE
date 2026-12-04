@@ -1,6 +1,7 @@
 import { formatDateTime } from '@/utils/dateTime';
 import { Block, BlockType, Document, DocumentType, Folder, SpaceType, User, UserRole } from '@/types';
 import { ODT_SAMPLE_BLOCKS } from './odtSample';
+import { BRIEFING_SAMPLE_BLOCKS } from './briefingSample';
 
 export const CURRENT_USER: User = {
   id: 'usr_vc',
@@ -130,10 +131,21 @@ function templateHint(id: string, type: BlockType, placeholder: string, properti
   return { id, type, content: '', properties: { ...properties, placeholder } };
 }
 
-function templateList(id: string, type: 'bullet' | 'checklist', hints: string[]): Block {
+function templateList(
+  id: string,
+  type: 'bullet' | 'checklist',
+  hints: Array<string | { placeholder: string; level?: number }>,
+): Block {
   return {
     id, type, content: '',
-    properties: { listItems: hints.map((placeholder, index) => ({ id: `${id}_${index}`, content: '', placeholder })) },
+    properties: {
+      listItems: hints.map((hint, index) => ({
+        id: `${id}_${index}`,
+        content: '',
+        placeholder: typeof hint === 'string' ? hint : hint.placeholder,
+        ...(typeof hint === 'string' || !hint.level ? {} : { level: hint.level }),
+      })),
+    },
   };
 }
 
@@ -179,23 +191,92 @@ export const TEMPLATES = [
   {
     id: 'tpl_meeting_minutes',
     title: 'Biên bản cuộc họp',
-    description: 'Biên bản chuẩn gồm thời gian, người tham dự, nội dung, kết luận và việc cần làm.',
+    description: 'Biên bản họp giao ban chuẩn theo cấu trúc chỉ đạo, công nghệ, quy trình, sự cố, lỗi/an ninh và nhân sự.',
     type: 'meeting' as const,
     space: 'company' as const,
     icon: '📋',
-    tags: ['Biên bản họp', 'Nội bộ', 'Theo dõi'],
+    tags: ['Biên bản họp', 'Giao ban', 'Nội bộ', 'Theo dõi'],
     createBlocks: (): Block[] => [
       templateHint('b_t2_title', 'h1', 'Nhập chủ đề cuộc họp…'),
       { id: 'b_t2_1', type: 'meeting_info', content: '',
         properties: { meetingDate: '', meetingTime: '', meetingLocation: '', meetingLink: '' } },
       { id: 'b_t2_2', type: 'h2', content: 'Thành phần tham dự' },
-      templateTable('b_t2_attendees', ['Họ và tên', 'Vai trò'], 2),
-      { id: 'b_t2_3', type: 'h2', content: '1. Chương trình cuộc họp' },
-      templateTable('b_t2_4', ['Nội dung', 'Thời lượng', 'Người trình bày'], 2),
-      { id: 'b_t2_5', type: 'h2', content: '2. Kết luận cuộc họp' },
-      templateHint('b_t2_6', 'callout', 'Ghi lại các quyết định và nội dung đã thống nhất…', { calloutType: 'success' }),
-      { id: 'b_t2_7', type: 'h2', content: '3. Đầu việc phân công' },
-      templateTable('b_t2_8', ['Đầu việc', 'Người phụ trách', 'Hạn hoàn thành', 'Trạng thái'], 2),
+      templateTable('b_t2_attendees', ['Họ và tên', 'Bộ phận / Vai trò'], 2),
+      { id: 'b_t2_3', type: 'h2', content: '1. Chỉ đạo chung' },
+      templateList('b_t2_4', 'bullet', [
+        'Nhập thông báo / chỉ đạo chung…',
+        { placeholder: 'Chịu trách nhiệm thực hiện: …', level: 2 },
+        { placeholder: 'Thời hạn: …', level: 2 },
+      ]),
+      { id: 'b_t2_5', type: 'h2', content: '2. Kiến trúc, công nghệ' },
+      templateList('b_t2_6', 'bullet', [
+        'Nhập chỉ đạo về kiến trúc, công nghệ…',
+        { placeholder: 'Phạm vi áp dụng: …', level: 2 },
+        { placeholder: 'Thời hạn hoàn thành: …', level: 2 },
+        { placeholder: 'Chuyên gia xác nhận: …', level: 2 },
+      ]),
+      { id: 'b_t2_7', type: 'h2', content: '3. Chỉ đạo, truyền thông chung của Ngạch thi công' },
+      templateList('b_t2_8', 'bullet', [
+        'Báo cáo các chỉ số hoạt động của KSX…',
+        'Báo cáo Ngạch thi công…',
+      ]),
+      { id: 'b_t2_9', type: 'h2', content: '3. Quy trình, bài học kinh nghiệm, tình hình xử lý yêu cầu' },
+      { id: 'b_t2_10', type: 'h3', content: '1. Bài học kinh nghiệm' },
+      templateList('b_t2_11', 'bullet', [
+        'Tên bài học kinh nghiệm / bài viết…',
+        { placeholder: 'Tác giả: …', level: 2 },
+        { placeholder: 'Tóm tắt nội dung: …', level: 2 },
+      ]),
+      { id: 'b_t2_12', type: 'h3', content: '2. Tình hình tuân thủ quy trình' },
+      templateList('b_t2_13', 'bullet', [
+        'Đánh giá tuân thủ quy trình trong tuần…',
+        'Nội dung truyền thông nhắc lại / lưu ý…',
+      ]),
+      { id: 'b_t2_14', type: 'h3', content: '3.1. Dự thảo quy trình' },
+      templateTable('b_t2_15', ['STT', 'Tên tài liệu', 'Phiên bản', 'Lý do viết sửa', 'Nội dung đã sửa', 'Đối tượng đào tạo'], 2),
+      { id: 'b_t2_16', type: 'h3', content: '3.2. Ban hành Quy trình' },
+      templateHint('b_t2_17', 'paragraph', 'Nhập danh sách quy trình ban hành (hoặc NA)…'),
+      { id: 'b_t2_18', type: 'h3', content: '4.1. Sự cố phát sinh mới trong tuần' },
+      templateTable('b_t2_19', ['STT', 'Phân loại sự cố', 'Bộ phận chịu trách nhiệm phân tích', 'Mô tả chi tiết sự cố', 'Downtime/SD (phút)', 'Tgian khắc phục', 'Thời gian phát hiện', 'Thời gian PT sự cố (ngày)', 'Người phân tích', 'Các sản phẩm khác bị ảnh hưởng'], 1),
+      { id: 'b_t2_20', type: 'h3', content: '4.2. Các sự cố truyền thông trong tuần' },
+      templateTable('b_t2_21', ['STT', 'Phân loại sự cố', 'Bộ phận chịu trách nhiệm phân tích', 'Mô tả chi tiết sự cố', 'Downtime/SD (phút)', 'Tgian khắc phục', 'Thời gian phát hiện', 'Thời gian PT sự cố (ngày)', 'Người phân tích', 'Các sản phẩm khác bị ảnh hưởng'], 1),
+      { id: 'b_t2_22', type: 'h3', content: '4.3. Các sự cố đã họp phân tích xong, chưa truyền thông' },
+      templateTable('b_t2_23', ['STT', 'Phân loại sự cố', 'Bộ phận chịu trách nhiệm phân tích', 'Mô tả chi tiết sự cố', 'Downtime/SD (phút)', 'Tgian khắc phục', 'Thời gian phát hiện', 'Thời gian PT sự cố (ngày)', 'Người phân tích', 'Các sản phẩm khác bị ảnh hưởng'], 1),
+      { id: 'b_t2_24', type: 'h3', content: '4.4. Các sự cố cần họp phân tích trong tuần' },
+      templateTable('b_t2_25', ['STT', 'Phân loại sự cố', 'Sản phẩm', 'Mô tả chi tiết sự cố', 'Downtime/SD (phút)', 'Tgian khắc phục', 'Thời gian phát hiện', 'Thời gian PT sự cố (ngày)', 'Người phân tích', 'Các sản phẩm khác bị ảnh hưởng'], 1),
+      { id: 'b_t2_26', type: 'h2', content: '4. Chỉ đạo xử lý lỗi & An ninh phần mềm' },
+      { id: 'b_t2_27', type: 'h3', content: '4.2. Thống kê lỗi phát sinh & Biểu đồ xu hướng lỗi' },
+      templateList('b_t2_28', 'bullet', [
+        'Thống kê tỷ lệ Bug tồn trong TFS…',
+        'Số lỗi tồn cuối kỳ trên JIRA…',
+        'Tuổi thọ trung bình các sản phẩm SaaS / Desktop…',
+        'Báo cáo tồn dự án chưa có phương án khắc phục tạm…',
+      ]),
+      { id: 'b_t2_29', type: 'h3', content: '4.3. Tình hình an ninh' },
+      templateList('b_t2_30', 'bullet', ['Thống kê lỗi an ninh và phương án xử lý…']),
+      { id: 'b_t2_31', type: 'h2', content: 'III. TÌNH HÌNH HÀNH CHÍNH NHÂN SỰ' },
+      { id: 'b_t2_32', type: 'h3', content: '1. Chỉ đạo, thông báo chung về hành chính nhân sự' },
+      templateList('b_t2_33', 'bullet', [
+        'Nhập thông báo chế độ làm việc / lịch nghỉ / chính sách mới…',
+        'Nhập hướng dẫn và lưu ý cho CBNV…',
+      ]),
+      { id: 'b_t2_34', type: 'h3', content: '3. Công tác đào tạo, đánh giá' },
+      templateHint('b_t2_35', 'paragraph', 'Lịch đào tạo trong tuần:'),
+      templateTable('b_t2_36', ['STT', 'Nội dung/Chủ đề', 'Giảng viên/Người chủ trì', 'Hình thức', 'Thời gian', 'Địa điểm', 'Đối tượng'], 2),
+      templateHint('b_t2_37', 'paragraph', 'Cập nhật tiến độ các khóa đào tạo:'),
+      templateTable('b_t2_38', ['STT', 'Bộ phận', 'Khóa đào tạo', 'Tỷ lệ hoàn thành', 'Ghi chú'], 2),
+      { id: 'b_t2_39', type: 'h3', content: '4. Các công tác khác về nhân sự' },
+      templateList('b_t2_40', 'bullet', [
+        'Tình hình đi muộn / kỷ luật lao động…',
+        'Link báo cáo chi tiết…',
+      ]),
+      { id: 'b_t2_41', type: 'h3', content: '5. Quy trình, quy định ISO' },
+      templateHint('b_t2_42', 'paragraph', '5.1. Dự thảo (Truyền thông đến cấp EM, PM, PO để ghi nhận các góp ý, sửa đổi)'),
+      templateTable('b_t2_43', ['STT', 'Tên tài liệu', 'Phiên bản', 'Lý do viết sửa', 'Nội dung đã sửa', 'Đối tượng đào tạo'], 2),
+      templateHint('b_t2_44', 'paragraph', '5.2. Ban hành chính thức (Truyền thông, đào tạo đến toàn thể CBNV)'),
+      templateTable('b_t2_45', ['Tên tài liệu', 'Phiên bản', 'Lý do sửa đổi', 'Nội dung sửa đổi', 'Phạm vi áp dụng'], 2),
+      { id: 'b_t2_46', type: 'h3', content: '6. Thảo luận khác' },
+      templateList('b_t2_47', 'bullet', ['Nhập nội dung trao đổi, đề xuất khác…']),
     ],
   },
   {
@@ -449,6 +530,29 @@ const mockDocuments: Document[] = [
         content: '',
       },
     ],
+  },
+  {
+    id: 'doc_company_briefing_minutes',
+    title: 'Biên bản họp giao ban',
+    icon: '📋',
+    space: 'company',
+    folderId: null,
+    type: 'meeting',
+    tags: ['Biên bản họp', 'Giao ban', 'Tài liệu công ty'],
+    permission: 'editor',
+    isPrivate: false,
+    author: {
+      id: 'usr_long',
+      name: 'Nguyễn Đức Long',
+      avatar: 'NL',
+      email: 'long.nguyen@congty.vn',
+      department: 'Công ty cổ phần MISA',
+    },
+    isFavorite: false,
+    isTrash: false,
+    createdAt: '2026-12-01T03:35:00Z',
+    updatedAt: '2026-12-01T03:35:00Z',
+    blocks: BRIEFING_SAMPLE_BLOCKS,
   },
   {
     id: 'doc_odt_meeting_20261026',
@@ -895,7 +999,7 @@ const mockDocuments: Document[] = [
 const companyRolesByFolder = new Map<Document['folderId'], Exclude<UserRole, 'owner'>[]>();
 
 export const INITIAL_DOCUMENTS: Document[] = mockDocuments.map(doc => {
-  if (doc.space !== 'company') return doc;
+  if (doc.space !== 'company' || doc.folderId === null) return doc;
   let roles = companyRolesByFolder.get(doc.folderId);
   if (!roles?.length) {
     roles = ['viewer', 'commenter', 'editor'];
