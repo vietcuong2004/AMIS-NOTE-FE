@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="41" height="41" viewBox="0 0 41 41">
+  <defs>
+    <linearGradient id="linear-gradient" x1="0.5" x2="0.5" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#fe8c00"/>
+      <stop offset="1" stop-color="#f83600"/>
+    </linearGradient>
+  </defs>
+  <g id="Group_53755" data-name="Group 53755" transform="translate(-927.5 -128.5)">
+    <g id="Group_45435" data-name="Group 45435" transform="translate(-1585 -5016)">
+      <path id="Intersection_14" data-name="Intersection 14" d="M0,20A20,20,0,1,1,20,40,20,20,0,0,1,0,20Z" transform="translate(2513 5145)" stroke="rgba(0,0,0,0)" stroke-miterlimit="10" stroke-width="1" fill="url(#linear-gradient)"/>
+      <g id="Group_53839" data-name="Group 53839" transform="translate(2523 5155)">
+        <rect id="Rectangle_22932" data-name="Rectangle 22932" width="20" height="20" fill="#fff" opacity="0"/>
+        <g id="Group_53838" data-name="Group 53838" transform="translate(1.987 1.986)">
+          <path id="Path_76878" data-name="Path 76878" d="M13.049,3.48A5.551,5.551,0,0,0,9.112,5.112L7.729,6.493A8.288,8.288,0,0,1,5,8.3l8.8,8.8a8.3,8.3,0,0,1,1.807-2.728l1.383-1.383a5.567,5.567,0,0,0,.806-6.845,1.391,1.391,0,1,0-1.837-1.837A5.56,5.56,0,0,0,13.049,3.48ZM3.3,8.347a.7.7,0,0,0-.485,1.2l3.776,3.776a1.739,1.739,0,1,0,2.2,2.2l3.775,3.775a.7.7,0,1,0,.984-.984L3.8,8.557A.7.7,0,0,0,3.3,8.347Z" transform="translate(-2.602 -3.48)" fill="#fff"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,1018 @@
+import { SIDEBAR_HEADER_BUTTON_CLASS } from './sidebarStyles';
+import { SIDEBAR2_DEFAULT_WIDTH } from '@/app/config/layoutConfig';
+import { WorkspacePicker } from '@/features/workspace/components/WorkspacePicker';
+import { CollapsedSidebar } from './CollapsedSidebar';
+import { excelTemplatesView } from '@/app/router/routes';
+import { QuickActionMenu } from '@/features/workspace/components/QuickActionMenu';
+import { SidebarFooter } from './SidebarFooter';
+import { memoryStorage } from '@/services/storage/memoryStorage';
+import { RenameDialog } from '@/components/common/RenameDialog';
+import { DocumentLinkShare } from '@/features/sharing/components/DocumentLinkShare';
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  SquarePen,
+  FolderPlus,
+  MoreHorizontal,
+  Search,
+  Star,
+  ChevronRight,
+  ChevronDown,
+  Plus,
+  FileText,
+  ChevronsLeft,
+  Edit2,
+  ArrowRight,
+} from 'lucide-react';
+import { Document, Folder as FolderType, SpaceType, UserRole, ViewState } from '@/types';
+import { CURRENT_USER, TEMPLATES } from '@/mocks/mockData';
+import { ConfirmMoveDialog } from '@/features/documents/components/ConfirmMoveDialog';
+import { MoveFolderModal } from '@/features/folders/components/MoveFolderModal';
+import { DocumentActionMenu } from '@/features/documents/components/DocumentActionMenu';
+import { FolderTree } from '@/features/folders/components/FolderTree';
+import { SpaceCreateMenu } from '@/features/workspace/components/SpaceCreateMenu';
+import { getFolderAncestors, getFolderPath } from '@/features/folders/utils/folders';
+import {
+  canDropFolderInto,
+  clearActiveDrag,
+  getDragPayload,
+  isLeavingDragTarget,
+  setDragDocument,
+  useActiveDrag,
+} from '@/utils/dnd';
+
+type SidebarProps = React.ComponentProps<typeof import('./Sidebar').Sidebar>;
+
+function workspaceForView(view: ViewState, documents: Document[], folders: FolderType[]): SpaceType | undefined {
+  switch (view.type) {
+    case 'space_root': case 'mind_maps': case 'excel_templates': return view.space;
+    case 'unclassified': return view.space || 'personal';
+    case 'recent': case 'favorite': return 'personal';
+    case 'folder': return folders.find(folder => folder.id === view.folderId)?.space;
+    case 'document': return documents.find(doc => doc.id === view.documentId)?.space;
+    default: return undefined;
+  }
+}
+
+/* Sidebar2 intentionally keeps its own presentation/state to leave Sidebar unchanged.
+ * FolderTree, menus, drag helpers, dialogs and all callbacks use the existing implementations. */
+export const Sidebar2: React.FC<SidebarProps> = ({
+  documents,
+  folders,
+  viewState,
+  currentRole,
+  collapsed,
+  onToggleCollapse,
+  sidebarWidth = SIDEBAR2_DEFAULT_WIDTH,
+  onWidthChange,
+  onNavigate,
+  onCreateDocument,
+  onCreateFolder,
+  newFolderId,
+  onFinishNewFolder,
+  onRenameNewFolder,
+  onEditFolder,
+  onDeleteFolder,
+  onDuplicateFolder,
+  onRoleChange,
+  onOpenSpotlight,
+  onUseTemplate,
+  onToggleFavorite,
+  onSoftDeleteDocument,
+  onDuplicateDocument,
+  onRenameDocument,
+  onMoveDocumentRequest,
+  onMoveDocument,
+  onMoveFolder,
+  onToast,
+  onOpenQuickNote,
+  showTourFolderTree,
+}) => {
+  const DEFAULT_SIDEBAR_WIDTH = SIDEBAR2_DEFAULT_WIDTH;
+  const MIN_SIDEBAR_WIDTH = 200;
+  const MAX_SIDEBAR_WIDTH = 520;
+
+  const [width, setWidth] = useState(sidebarWidth || DEFAULT_SIDEBAR_WIDTH);
+  const [isResizing, setIsResizing] = useState(false);
+  const isResizingRef = useRef(false);
+  const widthRef = useRef(width);
+
+  useEffect(() => {
+    if (sidebarWidth && !isResizingRef.current) {
+      setWidth(sidebarWidth);
+      widthRef.current = sidebarWidth;
+    }
+  }, [sidebarWidth]);
+
+  const isNarrowHeader = width < 260;
+  const isIconOnlySpace = width < 260;
+
+  const handleStartResizing = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    isResizingRef.current = true;
+    setIsResizing(true);
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      if (!isResizingRef.current) return;
+      const newWidth = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, moveEvent.clientX));
+      setWidth(newWidth);
+      widthRef.current = newWidth;
+      onWidthChange?.(newWidth);
+    };
+
+    const handleMouseUp = () => {
+      isResizingRef.current = false;
+      setIsResizing(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+      try {
+        memoryStorage.setItem('misa_sidebar_width', String(widthRef.current));
+      } catch (err) {}
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  };
+
+  const handleResetWidth = () => {
+    setWidth(DEFAULT_SIDEBAR_WIDTH);
+    widthRef.current = DEFAULT_SIDEBAR_WIDTH;
+    onWidthChange?.(DEFAULT_SIDEBAR_WIDTH);
+    try {
+      memoryStorage.setItem('misa_sidebar_width', String(DEFAULT_SIDEBAR_WIDTH));
+    } catch (err) {}
+    onToast?.(`Đã đặt lại độ rộng thanh bên về mặc định (${DEFAULT_SIDEBAR_WIDTH}px)`, 'info');
+  };
+
+  const [personalExpanded, setPersonalExpanded] = useState(true);
+  const [companyExpanded, setCompanyExpanded] = useState(true);
+  const showPersonalTree = personalExpanded || showTourFolderTree;
+  const showCompanyTree = companyExpanded || showTourFolderTree;
+  const [templatesExpanded, setTemplatesExpanded] = useState(true);
+  const navigatedSpace = workspaceForView(viewState, documents, folders);
+  const [spaceTab, setSpaceTab] = useState<SpaceType>(navigatedSpace || 'personal');
+  useEffect(() => {
+    const folder = folders.find(folder => folder.id === newFolderId);
+    if (!folder) return;
+    setSpaceTab(folder.space);
+    if (folder.space === 'personal') setPersonalExpanded(true); else setCompanyExpanded(true);
+    if (folder.parentId) {
+      const ancestorIds = getFolderAncestors(folder.parentId, folders).map(item => item.id);
+      if (ancestorIds.length) {
+        setExpandedFolders(previous => {
+          if (ancestorIds.every(id => previous[id])) return previous;
+          const next = { ...previous };
+          for (const id of ancestorIds) next[id] = true;
+          return next;
+        });
+      }
+    }
+  }, [newFolderId, folders]);
+  const locationKey = viewState.type === 'document' ? viewState.documentId : viewState.type === 'folder' ? viewState.folderId : null;
+
+  useEffect(() => {
+    if (navigatedSpace) setSpaceTab(navigatedSpace);
+  }, [locationKey, navigatedSpace]);
+  const [shareDocument, setShareDocument] = useState<Document | null>(null);
+  const [favoriteExpanded, setFavoriteExpanded] = useState(true);
+  const [showQuickActionMenu, setShowQuickActionMenu] = useState(false);
+  const [showFolderTooltip, setShowFolderTooltip] = useState(false);
+  const [showCreateTooltip, setShowCreateTooltip] = useState(false);
+
+  // Drag and Drop state
+  const {
+    isDragging: isGlobalDragging,
+    isDraggingFolder: isGlobalFolder,
+    isDraggingDocument: isGlobalDoc,
+    draggedId: globalDraggedId,
+  } = useActiveDrag();
+  const [draggingDocId, setDraggingDocId] = useState<string | null>(null);
+  const [draggingFolderId, setDraggingFolderId] = useState<string | null>(null);
+  const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null);
+  const [dragOverRootSpace, setDragOverRootSpace] = useState<SpaceType | null>(null);
+  const isDraggingAny = isGlobalDragging || !!draggingDocId || !!draggingFolderId;
+
+  // Folder Move Modal state
+  const [moveFolderModal, setMoveFolderModal] = useState<{
+    isOpen: boolean;
+    folder: FolderType | null;
+  }>({
+    isOpen: false,
+    folder: null,
+  });
+
+  // Confirmation Move Dialog state
+  const [confirmMoveState, setConfirmMoveState] = useState<{
+    isOpen: boolean;
+    doc: Document | null;
+    targetFolder: FolderType | null;
+    targetSpace: SpaceType;
+    currentLocationName: string;
+    targetLocationName: string;
+  }>({
+    isOpen: false,
+    doc: null,
+    targetFolder: null,
+    targetSpace: 'personal',
+    currentLocationName: '',
+    targetLocationName: '',
+  });
+
+  // Document context menu & hover tooltip state (matching user's screenshots)
+  const [hoveredMoreDocId, setHoveredMoreDocId] = useState<string | null>(null);
+  const [docMenuState, setDocMenuState] = useState<{
+    isOpen: boolean;
+    doc: Document | null;
+    position: { top: number; left: number };
+  }>({
+    isOpen: false,
+    doc: null,
+    position: { top: 0, left: 0 },
+  });
+
+  // Rename dialog state
+  const [renamingDocId, setRenamingDocId] = useState<string | null>(null);
+
+  const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>(() => Object.fromEntries(folders.map(folder => [folder.id, folders.some(child => child.parentId === folder.id && child.space === folder.space)])));
+
+  const knownFolderIds = useRef(new Set(folders.map(folder => folder.id)));
+  const activeFolderId = viewState.type === 'folder' ? viewState.folderId :
+    viewState.type === 'document' ? documents.find(doc => doc.id === viewState.documentId)?.folderId : null;
+  useEffect(() => {
+    const toExpand = new Set<string>();
+    for (const folder of folders) {
+      if (!knownFolderIds.current.has(folder.id) && folder.parentId) {
+        getFolderAncestors(folder.parentId, folders).forEach(ancestor => toExpand.add(ancestor.id));
+      }
+    }
+    if (activeFolderId) getFolderAncestors(activeFolderId, folders)
+      .filter(ancestor => viewState.type !== 'folder' || ancestor.id !== activeFolderId)
+      .forEach(ancestor => toExpand.add(ancestor.id));
+    knownFolderIds.current = new Set(folders.map(folder => folder.id));
+    if (toExpand.size) setExpandedFolders(previous => ({ ...previous, ...Object.fromEntries([...toExpand].map(id => [id, true])) }));
+  }, [folders, activeFolderId, viewState.type]);
+
+  const menuRef = useRef<HTMLDivElement>(null);
+  const quickActionTriggerRef = useRef<HTMLButtonElement>(null);
+  const closeQuickActions = () => {
+    setShowQuickActionMenu(false);
+    quickActionTriggerRef.current?.focus();
+  };
+  useEffect(() => {
+    if (!showQuickActionMenu) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); closeQuickActions(); }
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [showQuickActionMenu]);
+  const docMenuRef = useRef<HTMLDivElement>(null);
+
+  const getLocationName = (doc: Document) => {
+    const fld = folders.find((f) => f.id === doc.folderId);
+    if (fld) {
+      const spaceLabel = fld.space === 'personal' ? 'Của tôi' : 'Công ty';
+      return `${spaceLabel} / ${getFolderPath(fld.id, folders)}`;
+    }
+    return doc.space === 'personal' ? 'Của tôi' : 'Công ty';
+  };
+
+  const handleDirectMoveDocument = (
+    docId: string,
+    targetFolder: FolderType | null,
+    targetSpace?: SpaceType
+  ) => {
+    const doc = documents.find((d) => d.id === docId);
+    if (!doc) return;
+
+    const resolvedSpace = targetFolder ? targetFolder.space : targetSpace || doc.space;
+
+    if (doc.folderId === (targetFolder?.id || null) && doc.space === resolvedSpace) {
+      onToast?.('Tài liệu đã ở vị trí này rồi', 'info');
+      return;
+    }
+
+    onMoveDocument?.(doc.id, targetFolder?.id || null, resolvedSpace);
+    if (targetFolder) {
+      setExpandedFolders((prev) => ({ ...prev, [targetFolder.id]: true }));
+    }
+    const spaceTitle = resolvedSpace === 'personal' ? 'Ghi chép của tôi' : 'Tài liệu công ty';
+    const folderName = targetFolder ? `thư mục "${targetFolder.name}"` : `thư mục gốc ("${spaceTitle}")`;
+    onToast?.(`Đã di chuyển "${doc.title}" vào ${folderName}`);
+  };
+
+  const handleDirectMoveFolder = (
+    folderId: string,
+    targetParentId: string | null,
+    targetSpace: SpaceType
+  ) => {
+    const fld = folders.find((f) => f.id === folderId);
+    if (!fld) return;
+
+    if (!canDropFolderInto(folderId, targetParentId, folders)) {
+      onToast?.('Không thể di chuyển thư mục vào chính nó hoặc thư mục con của nó', 'error');
+      return;
+    }
+
+    if (fld.parentId === targetParentId && fld.space === targetSpace) {
+      onToast?.('Thư mục đã ở vị trí này rồi', 'info');
+      return;
+    }
+
+    try {
+      onMoveFolder?.(folderId, targetParentId, targetSpace);
+      if (targetParentId) {
+        setExpandedFolders((prev) => ({ ...prev, [targetParentId]: true }));
+      }
+      const targetParent = folders.find((f) => f.id === targetParentId);
+      const spaceLabel = targetSpace === 'personal' ? 'Ghi chép của tôi' : 'Tài liệu công ty';
+      const locText = targetParent
+        ? `thư mục "${targetParent.name}"`
+        : `thư mục gốc ("${spaceLabel}")`;
+      onToast?.(`Đã di chuyển thư mục "${fld.name}" vào ${locText}`);
+    } catch (err) {
+      onToast?.(err instanceof Error ? err.message : 'Không thể di chuyển thư mục', 'error');
+    }
+  };
+
+  const handleDropOnRoot = (e: React.DragEvent, space: SpaceType) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverRootSpace(null);
+    const payload = getDragPayload(e, folders, documents);
+    clearActiveDrag();
+    let fldId = payload?.type === 'folder' ? payload.id : null;
+    let docId = payload?.type === 'document' ? payload.id : null;
+
+    if (!fldId && draggingFolderId) fldId = draggingFolderId;
+    if (!docId && draggingDocId) docId = draggingDocId;
+    if (!fldId && !docId && globalDraggedId) {
+      if (isGlobalFolder) fldId = globalDraggedId;
+      else if (isGlobalDoc) docId = globalDraggedId;
+    }
+
+    setDraggingDocId(null);
+    setDraggingFolderId(null);
+
+    if (fldId) {
+      handleDirectMoveFolder(fldId, null, space);
+    } else if (docId) {
+      handleDirectMoveDocument(docId, null, space);
+    }
+  };
+
+  const handlePromptMove = (
+    docId: string,
+    targetFolder: FolderType | null,
+    targetSpace?: SpaceType
+  ) => {
+    const doc = documents.find((d) => d.id === docId);
+    if (!doc) return;
+
+    const resolvedSpace = targetFolder ? targetFolder.space : targetSpace || doc.space;
+
+    if (doc.folderId === (targetFolder?.id || null) && doc.space === resolvedSpace) {
+      onToast?.('Tài liệu đã ở trong thư mục này', 'info');
+      return;
+    }
+
+    const currentLoc = getLocationName(doc);
+    const spaceTitle = resolvedSpace === 'personal' ? 'Ghi chép của tôi' : 'Tài liệu công ty';
+    const targetLoc = targetFolder
+      ? `${targetFolder.space === 'personal' ? 'Ghi chép của tôi' : 'Tài liệu công ty'} / ${getFolderPath(targetFolder.id, folders)}`
+      : `${spaceTitle} (Thư mục gốc)`;
+
+    setConfirmMoveState({
+      isOpen: true,
+      doc,
+      targetFolder,
+      targetSpace: resolvedSpace,
+      currentLocationName: currentLoc,
+      targetLocationName: targetLoc,
+    });
+  };
+
+  const handleConfirmMove = () => {
+    if (!confirmMoveState.doc) return;
+    const { doc, targetFolder, targetSpace } = confirmMoveState;
+    const targetFolderId = targetFolder ? targetFolder.id : null;
+
+    onMoveDocument?.(doc.id, targetFolderId, targetSpace);
+
+    if (targetFolderId) {
+      setExpandedFolders((prev) => ({ ...prev, [targetFolderId]: true }));
+    }
+
+    const spaceTitle = targetSpace === 'personal' ? 'Ghi chép của tôi' : 'Tài liệu công ty';
+    const folderName = targetFolder ? `thư mục "${targetFolder.name}"` : `thư mục gốc ("${spaceTitle}")`;
+    onToast?.(`Đã di chuyển "${doc.title}" vào ${folderName}`);
+    setConfirmMoveState({
+      isOpen: false,
+      doc: null,
+      targetFolder: null,
+      targetSpace: 'personal',
+      currentLocationName: '',
+      targetLocationName: '',
+    });
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setShowQuickActionMenu(false);
+      }
+      if (docMenuRef.current && !docMenuRef.current.contains(e.target as Node)) {
+        setDocMenuState({ isOpen: false, doc: null, position: { top: 0, left: 0 } });
+      }
+    };
+    window.document.addEventListener('mousedown', handleClickOutside);
+    return () => window.document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const activeDocs = documents.filter((d) => !d.isTrash);
+  const trashDocs = documents.filter((d) => d.isTrash);
+
+  const favoriteDocs = activeDocs.filter((d) => d.isFavorite && d.space === 'personal');
+
+
+  const isRootDoc = (doc: Document, space: SpaceType) =>
+    doc.space === space && (!doc.folderId || !folders.some((folder) => folder.id === doc.folderId && folder.space === space));
+
+  const personalRootDocs = activeDocs
+    .filter((d) => isRootDoc(d, 'personal'))
+    .sort((a, b) => new Date(b.createdAt || b.updatedAt).getTime() - new Date(a.createdAt || a.updatedAt).getTime());
+  const companyRootDocs = activeDocs
+    .filter((d) => isRootDoc(d, 'company'))
+    .sort((a, b) => new Date(b.createdAt || b.updatedAt).getTime() - new Date(a.createdAt || a.updatedAt).getTime());
+
+  const isDocActive = (docId: string) =>
+    viewState.type === 'document' && viewState.documentId === docId;
+
+  // Handle open document menu with exact popup position
+  const handleOpenDocMenu = (doc: Document, e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const menuWidth = 260;
+    const menuHeight = 390;
+
+    let left = rect.right + 6;
+    if (left + menuWidth > window.innerWidth) {
+      left = rect.left - menuWidth - 6;
+    }
+
+    let top = rect.top;
+    if (top + menuHeight > window.innerHeight) {
+      top = window.innerHeight - menuHeight - 16;
+    }
+
+    setDocMenuState({
+      isOpen: true,
+      doc,
+      position: { top: Math.max(12, top), left },
+    });
+    setHoveredMoreDocId(null);
+  };
+
+  const closeDocMenu = () => {
+    setDocMenuState({ isOpen: false, doc: null, position: { top: 0, left: 0 } });
+  };
+
+
+
+  // Helper to render individual document row with 2 hover action icons (+ and ···) and drag-and-drop
+  const renderDocumentItem = (doc: Document, defaultFolderId?: string | null) => {
+    const isActive = isDocActive(doc.id);
+    const isRenaming = renamingDocId === doc.id;
+    const isDragging = draggingDocId === doc.id || (isGlobalDragging && globalDraggedId === doc.id);
+
+    return (
+      <div
+        key={doc.id}
+        data-sidebar-document={doc.id}
+        draggable={!isRenaming}
+        onDragStart={(e) => {
+          e.stopPropagation();
+          setDragDocument(e, doc.id);
+          setDraggingDocId(doc.id);
+        }}
+        onDragEnd={() => {
+          clearActiveDrag();
+          setDraggingDocId(null);
+          setDragOverFolderId(null);
+          setDragOverRootSpace(null);
+        }}
+        onClick={() => {
+          if (!isRenaming) {
+            onNavigate({ type: 'document', documentId: doc.id });
+          }
+        }}
+        className={`group relative flex items-center justify-between px-2.5 py-1.5 rounded-xl transition-all select-none ${
+          isRenaming ? 'cursor-text' : 'cursor-grab active:cursor-grabbing'
+        } ${
+          isActive
+            ? 'bg-[var(--ui-active-note)] text-[var(--ui-active-note-text)] font-semibold shadow-2xs'
+            : 'hover:bg-[var(--ui-selected)] text-[var(--ui-text-secondary)]'
+        } ${isDragging ? 'opacity-30 scale-95 border border-dashed border-[var(--ui-primary)] bg-[var(--ui-hover)]' : ''}`}
+      >
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <FileText className={`w-3.5 h-3.5 stroke-[1.75] shrink-0 ${isActive ? 'text-[var(--ui-active-note-text)]' : 'text-[var(--ui-text)]'}`} />
+          <span className="truncate text-sm">{doc.title || 'Không có tiêu đề'}</span>
+          {doc.isFavorite && (
+            <Star className="w-2.5 h-2.5 fill-[#1D1D1F] text-[var(--ui-text)] shrink-0" />
+          )}
+        </div>
+
+        {/* 2 hover action icons matching user screenshot: [+] and [···] */}
+        {!isRenaming && (
+          <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 shrink-0 ml-1">
+            {/* 1. Plus button: Thêm tài liệu mới */}
+            <SpaceCreateMenu title="Thêm tài liệu"
+              onCreateDocument={() => onCreateDocument(doc.space, defaultFolderId ?? doc.folderId)}
+              onCreateFolder={() => onCreateFolder(doc.space, defaultFolderId ?? doc.folderId)} />
+
+            {/* 2. MoreHorizontal button with dark tooltip: "Xóa, sao chép và nhiều thao tác khác..." */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={(e) => handleOpenDocMenu(doc, e)}
+                onMouseEnter={() => setHoveredMoreDocId(doc.id)}
+                onMouseLeave={() => setHoveredMoreDocId(null)}
+                className="p-1 rounded-md hover:bg-[var(--ui-hover-strong)] text-[var(--ui-muted)] hover:text-[var(--ui-text)] transition-colors cursor-pointer"
+                title="Tùy chọn tài liệu"
+                aria-label={`Tùy chọn ${doc.title || 'tài liệu'}`}
+              >
+                <MoreHorizontal className="w-3 h-3 stroke-[1.75]" />
+              </button>
+
+              {/* Dark Tooltip Bubble matching screenshot image_1bfc8ff5.png */}
+              {hoveredMoreDocId === doc.id &&
+                (!docMenuState.isOpen || docMenuState.doc?.id !== doc.id) && (
+                  <div className="absolute right-0 bottom-full mb-2 z-50 whitespace-nowrap bg-[#262626] text-white text-[11px] font-normal px-2.5 py-1.5 rounded-lg shadow-xl pointer-events-none animate-in fade-in duration-100">
+                    Xóa, sao chép và nhiều thao tác khác...
+                    <div className="absolute top-full right-2 border-4 border-transparent border-t-[#262626]" />
+                  </div>
+                )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const createRootDocument = (space: SpaceType) => {
+    if (space === 'personal') setPersonalExpanded(true); else setCompanyExpanded(true);
+    setSpaceTab(space);
+    onCreateDocument(space, null);
+  };
+
+  const renderFolderTree = (space: SpaceType) => (
+    <FolderTree
+      folders={folders}
+      documents={activeDocs}
+      newFolderId={newFolderId}
+      onFinishNewFolder={onFinishNewFolder}
+      onRenameNewFolder={onRenameNewFolder}
+      space={space}
+      showNameTooltips
+      navigateWithoutExpand
+      view={viewState}
+      expanded={expandedFolders}
+      dragOverFolderId={dragOverFolderId}
+      onToggle={(id) => setExpandedFolders((previous) => ({ ...previous, [id]: !previous[id] }))}
+      onNavigate={onNavigate}
+      onCreateFolder={onCreateFolder}
+      onCreateDocument={onCreateDocument}
+      onEditFolder={onEditFolder}
+      onMoveFolder={(f) => setMoveFolderModal({ isOpen: true, folder: f })}
+      onDeleteFolder={onDeleteFolder}
+      onDuplicateFolder={onDuplicateFolder}
+      onDragOverFolder={setDragOverFolderId}
+      draggingDocumentId={draggingDocId}
+      draggingFolderId={draggingFolderId}
+      onDragStartFolder={setDraggingFolderId}
+      onDragEndFolder={() => {
+        setDraggingFolderId(null);
+        setDragOverFolderId(null);
+        setDragOverRootSpace(null);
+      }}
+      renderDocument={renderDocumentItem}
+      onDropDocument={(folder, documentId) => {
+        setDragOverFolderId(null);
+        setDraggingDocId(null);
+        setDragOverRootSpace(null);
+        handleDirectMoveDocument(documentId, folder);
+      }}
+      onDropFolder={(targetFolder, draggedFolderId) => {
+        setDragOverFolderId(null);
+        setDraggingFolderId(null);
+        setDragOverRootSpace(null);
+        handleDirectMoveFolder(draggedFolderId, targetFolder.id, targetFolder.space);
+      }}
+    />
+  );
+
+  if (collapsed) {
+    return <CollapsedSidebar version="2" onExpand={onToggleCollapse} />;
+  }
+
+  // Expanded Sidebar matching user design
+  return (
+    <aside data-sidebar-version="2"
+      style={{ width: `${width}px` }}
+      className={`app-sidebar h-full bg-[var(--ui-sidebar)] border-r border-[var(--ui-border)] flex flex-col justify-between select-none text-xs text-[var(--ui-text)] shrink-0 relative ${
+        isResizing ? 'transition-none select-none' : 'transition-[width] duration-150'
+      }`}
+    >
+      <div className="flex-1 min-h-0 flex flex-col">
+        {/* Two header rows: workspace and collapse, then create, AI and quick actions. */}
+        <div className="shrink-0 p-2 relative" ref={menuRef}>
+          <div className="flex items-center gap-2">
+            <WorkspacePicker space={spaceTab} iconOnly={isIconOnlySpace}
+              onChange={space => { setSpaceTab(space); setShowQuickActionMenu(false); closeDocMenu(); onNavigate({ type: 'space_root', space }); }} />
+
+            {/* Collapse button at the far right */}
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-9 shrink-0`}
+              title="Thu gọn thanh bên"
+            >
+              <ChevronsLeft className="w-4 h-4 stroke-[1.75]" />
+            </button>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {/* Tạo tài liệu button */}
+            <div className={`relative flex-1 ${isNarrowHeader ? 'min-w-0' : 'min-w-max'}`}>
+              <button
+                type="button"
+                onClick={() => {
+                  createRootDocument(spaceTab);
+                }}
+                onMouseEnter={() => setShowCreateTooltip(true)}
+                onMouseLeave={() => setShowCreateTooltip(false)}
+                className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-full ${isNarrowHeader ? 'px-0' : 'px-2'}`}
+                data-onboarding-target="create-document" title="Tạo tài liệu" aria-keyshortcuts="Control+Alt+N"
+              >
+                <SquarePen className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75] shrink-0" />
+                <span className={isNarrowHeader ? "sr-only" : "whitespace-nowrap"}>Tạo tài liệu</span>
+              </button>
+
+              {/* Tooltip on hover when narrow */}
+              {showCreateTooltip && (
+                <div className="absolute top-full mt-2 left-1/2 -translate-x-1/2 z-50 whitespace-nowrap bg-[#262626] text-white text-[10px] font-medium px-2.5 py-1 rounded-md shadow-lg animate-in fade-in zoom-in-95 duration-100 pointer-events-none">
+                  <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[#262626]" />
+                  <span className="relative z-10">Tạo tài liệu <kbd className="ml-2 text-white/70">Ctrl+Alt+N</kbd></span>
+                </div>
+              )}
+            </div>
+
+            {/* Tạo thư mục button */}
+            <div className={`relative flex-1 ${isNarrowHeader ? 'min-w-0' : 'min-w-max'}`}>
+              <button
+                type="button"
+                onClick={() => onCreateFolder(spaceTab)}
+                onMouseEnter={() => setShowFolderTooltip(true)}
+                onMouseLeave={() => setShowFolderTooltip(false)}
+                className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-full ${isNarrowHeader ? 'px-0' : 'px-2'}`}
+                data-onboarding-target="create-folder" title="Tạo thư mục" aria-keyshortcuts="Control+Alt+F"
+              >
+                <FolderPlus className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75] shrink-0" />
+                <span className={isNarrowHeader ? "sr-only" : "whitespace-nowrap"}>Tạo thư mục</span>
+              </button>
+
+              {showFolderTooltip && (
+                <div className="absolute top-full mt-2 left-1/2 -translate-x-1/2 z-50 whitespace-nowrap bg-[#262626] text-white text-[10px] font-medium px-2.5 py-1 rounded-md shadow-lg animate-in fade-in zoom-in-95 duration-100 pointer-events-none">
+                  <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rotate-45 bg-[#262626]" />
+                  <span className="relative z-10">Tạo thư mục <kbd className="ml-2 text-white/70">Ctrl+Alt+F</kbd></span>
+                </div>
+              )}
+            </div>
+
+            {/* More button (•••) */}
+            <button
+              type="button"
+              onClick={() => setShowQuickActionMenu(!showQuickActionMenu)}
+              ref={quickActionTriggerRef}
+              aria-expanded={showQuickActionMenu}
+              aria-controls="quick-action-dialog"
+              aria-haspopup="dialog"
+              className={`${SIDEBAR_HEADER_BUTTON_CLASS} w-9 shrink-0`}
+              data-onboarding-target="quick-actions" title="Thao tác nhanh khác"
+            >
+              <MoreHorizontal className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75]" />
+            </button>
+
+          </div>
+
+          {/* Floating Popover "Thao tác nhanh" */}
+          {showQuickActionMenu && (
+            <QuickActionMenu
+              positionClassName="right-2 top-full mt-1 max-w-[calc(100%_-_16px)]"
+              onClose={closeQuickActions}
+              onOpenMindMaps={() => onNavigate({ type: 'mind_maps', space: spaceTab })}
+              onOpenExcelTemplates={() => onNavigate(excelTemplatesView(spaceTab, viewState, documents))}
+              onSelectTemplate={(templateId) => {
+                if (spaceTab === 'personal') setPersonalExpanded(true);
+                else setCompanyExpanded(true);
+                onUseTemplate?.(templateId, spaceTab);
+              }}
+            />
+          )}
+        </div>
+
+        <div data-sidebar2-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3">
+        {/* Personal navigation */}
+        {spaceTab === 'personal' && <div className="px-2 pt-2 space-y-1">
+          {/* Section: Yêu thích */}
+          <div className="space-y-0.5">
+            <div className={`flex items-center justify-between px-2.5 py-1 text-[13px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${viewState.type === 'favorite' ? 'bg-[var(--ui-selected)] text-[var(--ui-text)]' : 'text-[var(--ui-tertiary)]'}`}>
+              <button type="button" onClick={() => { setFavoriteExpanded(true); onNavigate({ type: 'favorite' }); }}
+                className="min-w-0 truncate text-left hover:text-[var(--ui-text)]" aria-current={viewState.type === 'favorite' ? 'page' : undefined}>YÊU THÍCH</button>
+              <div className="flex shrink-0 items-center gap-0.5">
+                {favoriteDocs.length > 0 && <span className="px-1 text-[10px] font-normal tabular-nums">{favoriteDocs.length}</span>}
+                <button type="button" aria-label="Thu gọn hoặc mở mục yêu thích" aria-expanded={favoriteExpanded}
+                  onClick={() => setFavoriteExpanded(value => !value)} className="p-1 rounded-md hover:bg-[var(--ui-border)]">
+                  {favoriteExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+            </div>
+
+            {/* List of favorite documents right below "Yêu thích" tab */}
+            {favoriteExpanded && (
+              <div role="region" aria-label="Danh sách yêu thích" tabIndex={0} className="max-h-[178px] overflow-y-auto overscroll-contain space-y-0.5 mt-1 [&>div[data-sidebar-document]]:h-[34px]">
+                {favoriteDocs.map((doc) => renderDocumentItem(doc, doc.folderId))}
+                {favoriteDocs.length === 0 && (
+                  <div className="text-[10px] text-[var(--ui-tertiary)] italic px-2 py-1">
+                    Chưa có mục yêu thích
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>}
+
+        {/* Personal workspace */}
+        {spaceTab === 'personal' && <div
+          role="region" id="space-panel-personal" aria-label="Ghi chép của tôi"
+          data-space-panel="personal" data-onboarding-target="folder-tree"
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+          }}
+          onDrop={(e) => handleDropOnRoot(e, 'personal')}
+          className={`relative px-2 pt-4 transition-all`}
+        >
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverRootSpace !== 'personal') setDragOverRootSpace('personal');
+            }}
+            onDragLeave={(e) => {
+              e.stopPropagation();
+              if (isLeavingDragTarget(e) && dragOverRootSpace === 'personal') {
+                setDragOverRootSpace(null);
+              }
+            }}
+            onDrop={(e) => handleDropOnRoot(e, 'personal')}
+            className={`flex items-center justify-between px-2.5 py-1 text-[13px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${
+              dragOverRootSpace === 'personal' ? 'bg-[var(--ui-primary)]/15 text-[var(--ui-primary)] ring-1 ring-[var(--ui-primary)]' : ''
+            }`}
+          >
+            <button
+              onClick={() => { setPersonalExpanded(true); onNavigate({ type: 'space_root', space: 'personal' }); }}
+              className={`flex items-center gap-1.5 transition-colors cursor-pointer ${
+                (viewState.type === 'space_root' && viewState.space === 'personal')
+                  ? 'text-[var(--ui-text)] font-extrabold'
+                  : 'text-[var(--ui-tertiary)] hover:text-[var(--ui-text)]'
+              }`}
+            >
+              <span>GHI CHÉP CỦA TÔI</span>
+            </button>
+            <div className="flex items-center gap-0.5">
+              <button type="button" onClick={() => setPersonalExpanded(!personalExpanded)} aria-label="Thu gọn hoặc mở Ghi chép của tôi" aria-expanded={showPersonalTree} className="p-1 rounded-md hover:bg-[var(--ui-border)]">
+                {showPersonalTree ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+              </button>
+              <SpaceCreateMenu title="Tạo ghi chú mới"
+                onCreateDocument={() => createRootDocument('personal')}
+                onCreateFolder={() => {
+                  setSpaceTab('personal');
+                  setPersonalExpanded(true);
+                  onCreateFolder('personal', null);
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Keep this overlay out of flow: moving the source row during dragstart cancels native dragging in Chrome. */}
+          {isDraggingAny && (
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                e.dataTransfer.dropEffect = 'move';
+                if (dragOverRootSpace !== 'personal') setDragOverRootSpace('personal');
+              }}
+              onDragLeave={(e) => {
+                e.stopPropagation();
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                  if (dragOverRootSpace === 'personal') setDragOverRootSpace(null);
+                }
+              }}
+              onDrop={(e) => handleDropOnRoot(e, 'personal')}
+              className={`absolute top-0 inset-x-2 z-20 p-2.5 rounded-xl border-2 border-dashed text-xs text-center transition-colors cursor-pointer ${
+                dragOverRootSpace === 'personal'
+                  ? 'border-[var(--ui-primary)] bg-[var(--ui-primary)]/15 text-[var(--ui-primary)] font-bold scale-[1.02]'
+                  : 'border-[var(--ui-border-strong)] bg-[var(--ui-subtle)] text-[var(--ui-muted)] hover:border-[var(--ui-primary)]'
+              }`}
+            >
+              📂 Thả vào đây để đưa ra thư mục gốc (Ghi chép của tôi)
+            </div>
+          )}
+
+          {showPersonalTree && (
+            <div className="space-y-0.5 mt-1">
+              {personalRootDocs.map((doc) => renderDocumentItem(doc, null))}
+
+              {renderFolderTree('personal')}
+            </div>
+          )}
+        </div>}
+
+        {/* Company workspace */}
+        {spaceTab === 'company' && <div
+          role="region" id="space-panel-company" aria-label="Tài liệu công ty"
+          data-space-panel="company" data-onboarding-target="folder-tree"
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+          }}
+          onDrop={(e) => handleDropOnRoot(e, 'company')}
+          className={`relative px-2 pt-4 transition-all`}
+        >
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverRootSpace !== 'company') setDragOverRootSpace('company');
+            }}
+            onDragLeave={(e) => {
+              e.stopPropagation();
+              if (isLeavingDragTarget(e) && dragOverRootSpace === 'company') {
+                setDragOverRootSpace(null);
+              }
+            }}
+            onDrop={(e) => handleDropOnRoot(e, 'company')}
+            className={`flex items-center justify-between px-2.5 py-1 text-[13px] font-bold tracking-wider uppercase group rounded-lg transition-colors ${
+              dragOverRootSpace === 'company' ? 'bg-[var(--ui-primary)]/15 text-[var(--ui-primary)] ring-1 ring-[var(--ui-primary)]' : 'text-[var(--ui-tertiary)]'
+            }`}
+          >
+            <button
+              onClick={() => { setCompanyExpanded(true); onNavigate({ type: 'space_root', space: 'company' }); }}
+              className="flex items-center gap-1.5 hover:text-[var(--ui-text)] transition-colors cursor-pointer"
+            >
+              <span>TÀI LIỆU CÔNG TY</span>
+            </button>
+            <div className="flex items-center gap-0.5">
+              <button type="button" onClick={() => setCompanyExpanded(!companyExpanded)} aria-label="Thu gọn hoặc mở tài liệu công ty" aria-expanded={showCompanyTree} className="p-1 rounded-md hover:bg-[var(--ui-border)]">
+                {showCompanyTree ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+              </button>
+              <SpaceCreateMenu title="Tạo tài liệu công ty mới"
+                onCreateDocument={() => createRootDocument('company')}
+                onCreateFolder={() => {
+                  setSpaceTab('company');
+                  setCompanyExpanded(true);
+                  onCreateFolder('company', null);
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Keep the root target out of flow so starting a drag does not move the source row. */}
+          {isDraggingAny && (
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                e.dataTransfer.dropEffect = 'move';
+                if (dragOverRootSpace !== 'company') setDragOverRootSpace('company');
+              }}
+              onDragLeave={(e) => {
+                e.stopPropagation();
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                  if (dragOverRootSpace === 'company') setDragOverRootSpace(null);
+                }
+              }}
+              onDrop={(e) => handleDropOnRoot(e, 'company')}
+              className={`absolute top-0 inset-x-2 z-20 p-2.5 rounded-xl border-2 border-dashed text-xs text-center transition-colors cursor-pointer ${
+                dragOverRootSpace === 'company'
+                  ? 'border-[var(--ui-primary)] bg-[var(--ui-primary)]/15 text-[var(--ui-primary)] font-bold scale-[1.02]'
+                  : 'border-[var(--ui-border-strong)] bg-[var(--ui-subtle)] text-[var(--ui-muted)] hover:border-[var(--ui-primary)]'
+              }`}
+            >
+              📂 Thả vào đây để đưa ra thư mục gốc (Tài liệu công ty)
+            </div>
+          )}
+
+          {showCompanyTree && (
+            <div className="space-y-0.5 mt-1">
+              {companyRootDocs.map((doc) => renderDocumentItem(doc, null))}
+
+              {renderFolderTree('company')}
+            </div>
+          )}
+        </div>}
+        </div>
+      </div>
+
+      {/* Bottom Fixed Utilities: Icon-only Mẫu ghi chú, Thư viện, Thùng rác & Quick Note */}
+      <SidebarFooter viewState={viewState} trashCount={trashDocs.length} onNavigate={onNavigate} onQuickNote={onOpenQuickNote} />
+
+      {/* Floating Document Context Menu */}
+      {renamingDocId && <RenameDialog key={renamingDocId} kind="document"
+        initialName={documents.find(doc => doc.id === renamingDocId)?.title || ''}
+        onSave={name => onRenameDocument?.(renamingDocId, name)} onClose={() => setRenamingDocId(null)} />}
+      {shareDocument && <DocumentLinkShare document={shareDocument} onClose={() => setShareDocument(null)} />}
+      <DocumentActionMenu
+        ref={docMenuRef}
+        isOpen={docMenuState.isOpen && !!docMenuState.doc}
+        isFavorite={docMenuState.doc?.isFavorite}
+        position={docMenuState.position}
+        onShare={() => { if (docMenuState.doc) setShareDocument(docMenuState.doc); }}
+        onDuplicate={onDuplicateDocument ? () => { if (docMenuState.doc) onDuplicateDocument(docMenuState.doc.id); } : undefined}
+        onClose={closeDocMenu}
+        onToggleFavorite={docMenuState.doc?.space === 'personal' ? () => {
+          if (docMenuState.doc) {
+            onToggleFavorite?.(docMenuState.doc.id);
+          }
+        } : undefined}
+        onRename={() => {
+          if (docMenuState.doc) {
+            setRenamingDocId(docMenuState.doc.id);
+          }
+        }}
+        onMove={() => {
+          if (docMenuState.doc) {
+            onMoveDocumentRequest?.(docMenuState.doc);
+          }
+        }}
+        onDelete={() => {
+          if (docMenuState.doc) {
+            onSoftDeleteDocument?.(docMenuState.doc.id);
+          }
+        }}
+      />
+
+      {/* Confirmation Dialog on Drag and Drop */}
+      <ConfirmMoveDialog
+        isOpen={confirmMoveState.isOpen}
+        doc={confirmMoveState.doc}
+        targetFolder={confirmMoveState.targetFolder}
+        targetSpace={confirmMoveState.targetSpace}
+        currentLocationName={confirmMoveState.currentLocationName}
+        targetLocationName={confirmMoveState.targetLocationName}
+        onConfirm={handleConfirmMove}
+        onClose={() =>
+          setConfirmMoveState({
+            isOpen: false,
+            doc: null,
+            targetFolder: null,
+            targetSpace: 'personal',
+            currentLocationName: '',
+            targetLocationName: '',
+          })
+        }
+      />
+
+      {/* Move Folder Modal */}
+      <MoveFolderModal
+        folder={moveFolderModal.folder}
+        folders={folders}
+        isOpen={moveFolderModal.isOpen}
+        onClose={() => setMoveFolderModal({ isOpen: false, folder: null })}
+        onMove={(folderId, targetParentId, targetSpace) => onMoveFolder ? onMoveFolder(folderId, targetParentId, targetSpace) : false}
+        onToast={onToast}
+      />
+
+      {/* Resizer Handle on right border */}
+      <div
+        onMouseDown={handleStartResizing}
+        onDoubleClick={handleResetWidth}
+        className="absolute top-0 -right-1 w-2.5 h-full cursor-col-resize z-40 group flex items-center justify-center select-none"
+        title="Kéo sang trái/phải để thay đổi độ rộng (Nhấp đúp để đặt lại mặc định)"
+      >
+        <div
+          className={`w-[2px] h-full transition-colors ${
+            isResizing ? 'bg-[var(--ui-primary)]' : 'bg-transparent group-hover:bg-[var(--ui-primary)]/30'
+          }`}
+        />
+      </div>
+    </aside>
+  );
+};

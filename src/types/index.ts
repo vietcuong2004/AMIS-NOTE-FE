@@ -64,12 +64,28 @@ export interface BlockAgendaItem {
 export interface BlockTableData {
   headers: string[];
   rows: string[][];
+  columnWidths?: Record<number, number>;
+  rowHeights?: Record<number, number>;
+  cellInlineLinks?: Record<string, InlineLink[]>;
 }
+
+export interface SpreadsheetCellLink {
+  url: string;
+  label?: string;
+}
+
+export type SpreadsheetCellControl =
+  | { type: 'checkbox' }
+  | { type: 'dropdown'; options: string[] };
 
 export interface SpreadsheetData extends BlockTableData {
   columnOptions?: Record<number, string[]>;
   numericColumns?: number[];
   cellStyles?: Record<string, SpreadsheetCellStyle>;
+  cellLinks?: Record<string, SpreadsheetCellLink>;
+  cellControls?: Record<string, SpreadsheetCellControl>;
+  columnWidths?: Record<number, number>;
+  rowHeights?: Record<number, number>;
 }
 
 export interface SpreadsheetCellStyle {
@@ -79,6 +95,10 @@ export interface SpreadsheetCellStyle {
   italic?: boolean;
   underline?: boolean;
   align?: 'left' | 'center' | 'right';
+  verticalAlign?: 'top' | 'middle' | 'bottom';
+  wrap?: 'overflow' | 'wrap' | 'clip';
+  color?: string;
+  backgroundColor?: string;
 }
 
 export interface SpreadsheetTab {
@@ -87,12 +107,35 @@ export interface SpreadsheetTab {
   sheet: SpreadsheetData;
 }
 
+export type MindMapConnectionStyle = 'curved' | 'straight' | 'elbow';
+
+export interface MindMapNodeAppearance {
+  fillEnabled?: boolean;
+  fillColor?: string;
+  fillTransparency?: number;
+  borderEnabled?: boolean;
+  borderColor?: string;
+  borderWidth?: number;
+  borderStyle?: 'solid' | 'dashed' | 'dotted';
+  connectionStyle?: MindMapConnectionStyle;
+  connectionColor?: string;
+  fontFamily?: string;
+  fontSize?: number;
+  textColor?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  align?: 'left' | 'center' | 'right';
+}
+
 export interface MindMapNode {
   id: string;
   label: string;
   note?: string;
   position?: { x: number; y: number };
   size?: { width: number; height: number };
+  appearance?: MindMapNodeAppearance;
   children: MindMapNode[];
 }
 
@@ -115,6 +158,7 @@ export interface GroupAccess {
 }
 
 export interface BlockProperties {
+  placeholder?: string;
   inlineLinks?: InlineLink[];
   /** Stored under the existing key so previously saved group mentions still load. */
   inlineGroupMentions?: InlineMention[];
@@ -123,7 +167,7 @@ export interface BlockProperties {
   underline?: boolean;
   fontFamily?: string;
   fontSize?: number;
-  listItems?: { id: string; content: string; checked?: boolean; level?: number; inlineLinks?: InlineLink[]; inlineGroupMentions?: InlineMention[] }[];
+  listItems?: { id: string; content: string; placeholder?: string; checked?: boolean; level?: number; inlineLinks?: InlineLink[]; inlineGroupMentions?: InlineMention[] }[];
   textColor?: string;
   backgroundColor?: string;
   mention?: {
@@ -241,6 +285,7 @@ export type ViewState =
   | { type: 'not_found'; path: string }
   | { type: 'document'; documentId: string }
   | { type: 'recent' }
+  | { type: 'search'; query: string; scope?: { space: SpaceType; folderId?: string } }
   | { type: 'unclassified'; space?: SpaceType }
   | { type: 'favorite' }
   | { type: 'meeting_notes' }

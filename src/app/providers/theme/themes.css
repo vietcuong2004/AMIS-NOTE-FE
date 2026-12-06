@@ -1,0 +1,158 @@
+/* Default values match the existing interface; alternate palettes share its layout. */
+:root {
+  --ui-surface: #ffffff;
+  --ui-bg: #f5f5f7;
+  --ui-sidebar: #fafafa;
+  --ui-panel: #fafafa;
+  --ui-subtle: #f8f8fa;
+  --ui-hover: #f2f2f7;
+  --ui-selected: #eaeaea;
+  --ui-hover-strong: #dcdce0;
+  --ui-border: #e5e5ea;
+  --ui-border-strong: #d1d1d6;
+  --ui-text: #1d1d1f;
+  --ui-text-secondary: #48484a;
+  --ui-muted: #6e6e73;
+  --ui-tertiary: #86868b;
+  --ui-primary: #1d1d1f;
+  --ui-primary-hover: #000000;
+  --ui-on-primary: #ffffff;
+  --ui-accent: #0071e3;
+  --ui-brand: #1f59b6;
+  --ui-header: #ffffff;
+  --ui-header-border: #dfe3ea;
+  --ui-header-ink: #1d1d1f;
+  --ui-header-hover: #f0f2f5;
+  --ui-header-search: #eff1f5;
+  --ui-header-search-border: #dbe0e9;
+  --ui-header-search-focus: #6488bd;
+  --ui-header-search-placeholder: #515969;
+  --ui-active-note: #e8f0fe;
+  --ui-active-note-text: #1967d2;
+  --ui-tab-track: #eeeeef;
+  --ui-folder: #1d1d1f;
+  --ui-logo: #ffbb24;
+  --ui-logo-ink: #ffffff;
+}
+
+:root:is(:not([data-theme]), [data-theme="default"]) .app-sidebar {
+  --ui-sidebar: #ecebea;
+  --ui-surface: #ffffff;
+  --ui-subtle: #f4f3f3;
+  --ui-hover: #dfddd9;
+  --ui-selected: #d9d7d3;
+  --ui-hover-strong: #d5d3d0;
+  --ui-border: #d5d3d0;
+  --ui-border-strong: #c6c3bf;
+  --ui-text: #5f5e59;
+  --ui-text-secondary: #5f5e59;
+  --ui-muted: #6b6863;
+  --ui-tertiary: #696661;
+  --ui-active-note: #d9d7d3;
+  --ui-active-note-text: #494846;
+  --ui-tab-track: #dedcd9;
+}
+
+:root:is([data-theme="blue-yellow"], [data-theme="graphite-champagne"]) {
+  --ui-header-ink: #ffffff;
+  --ui-header-hover: rgb(255 255 255 / 15%);
+  --ui-header-search: rgb(255 255 255 / 15%);
+  --ui-header-search-border: rgb(255 255 255 / 25%);
+  --ui-header-search-focus: #ffffff;
+  --ui-header-search-placeholder: rgb(255 255 255 / 80%);
+}
+
+:root[data-theme="blue-yellow"] {
+  --ui-panel: #f5f8ff;
+  --ui-bg: #edf3fc;
+  --ui-sidebar: #eff5ff;
+  --ui-subtle: #f5f8ff;
+  --ui-hover: #e6eeff;
+  --ui-selected: #e1ebff;
+  --ui-hover-strong: #d5e3ff;
+  --ui-border: #dce6f7;
+  --ui-border-strong: #bdcde8;
+  --ui-text: #0b1740;
+  --ui-text-secondary: #34466c;
+  --ui-muted: #526488;
+  --ui-tertiary: #697b9b;
+  --ui-primary: #1460ff;
+  --ui-primary-hover: #084de0;
+  --ui-accent: #1458ed;
+  --ui-brand: #285ce6;
+  --ui-header: #285ce6;
+  --ui-header-border: #2454d6;
+  --ui-active-note: #e1eaff;
+  --ui-active-note-text: #1458ed;
+  --ui-tab-track: #e5edfb;
+  --ui-folder: #edbf37;
+  --ui-logo: #f2c94c;
+}
+
+:root[data-theme="graphite-champagne"] {
+  --ui-panel: #f8f6f1;
+  --ui-surface: #fffefb;
+  --ui-bg: #f5f3ef;
+  --ui-sidebar: #252a2e;
+  --ui-subtle: #f5f3ef;
+  --ui-hover: #efede7;
+  --ui-selected: #eae4d8;
+  --ui-hover-strong: #e0d8c9;
+  --ui-border: #e5e1d9;
+  --ui-border-strong: #cec4b2;
+  --ui-text: #22282d;
+  --ui-text-secondary: #44494c;
+  --ui-muted: #666962;
+  --ui-tertiary: #76786f;
+  --ui-primary: #e5c581;
+  --ui-primary-hover: #d8b66c;
+  --ui-on-primary: #22282d;
+  --ui-accent: #846126;
+  --ui-brand: #846126;
+  --ui-header: #252a2e;
+  --ui-header-border: #393f42;
+  --ui-active-note: #ece4d2;
+  --ui-active-note-text: #59441f;
+  --ui-tab-track: #eae6dd;
+  --ui-folder: #e5c581;
+  --ui-logo: #e5c581;
+  --ui-logo-ink: #252a2e;
+}
+
+:root[data-theme="graphite-champagne"] .app-sidebar {
+  --ui-surface: #30363a;
+  --ui-subtle: #2d3337;
+  --ui-hover: #353c40;
+  --ui-selected: #484438;
+  --ui-hover-strong: #41494e;
+  --ui-border: #3d4549;
+  --ui-border-strong: #586166;
+  --ui-text: #f3f3ef;
+  --ui-text-secondary: #e0e3e2;
+  --ui-muted: #c1c7c9;
+  --ui-tertiary: #aeb7ba;
+  --ui-accent: #e5c581;
+  --ui-active-note: #4b473b;
+  --ui-active-note-text: #f2d99f;
+  --ui-tab-track: #30363a;
+}
+
+.theme-primary { color: var(--ui-on-primary); }
+.theme-primary .text-white { color: inherit; }
+.main-header { background-color: var(--ui-header); border-color: var(--ui-header-border); color: var(--ui-header-ink); }
+.main-logo { background-color: var(--ui-logo); color: var(--ui-logo-ink); }
+:root:not([data-theme="default"])[data-theme] .app-sidebar .lucide-folder { color: var(--ui-folder); fill: var(--ui-folder); }
+:root:not([data-theme="default"])[data-theme] .app-sidebar .lucide-star { color: var(--ui-folder); fill: var(--ui-folder); }
+.space-tab[aria-selected="true"] {
+  background-color: var(--ui-surface);
+  color: var(--ui-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--ui-border);
+  font-weight: 700;
+}
+:root:not([data-theme="default"])[data-theme] .space-tab[aria-selected="true"] {
+  background-color: var(--ui-primary);
+  color: var(--ui-on-primary);
+  border-color: transparent;
+}
+:root[data-theme="graphite-champagne"] .app-sidebar .space-tab[aria-selected="true"] { color: #22282d; }

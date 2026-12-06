@@ -10,4 +10,6 @@ coverage/
 __pycache__/
 .vscode/
 .vs
+/ba-project.yaml
+
 .temp/

@@ -1,0 +1,1 @@
+<script>location.href = '/login?ReturnUrl=' + encodeURIComponent(location.href);</script>
