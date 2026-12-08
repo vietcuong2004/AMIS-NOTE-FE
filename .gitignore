@@ -11,3 +11,5 @@ __pycache__/
 .vscode/
 .vs
 /ba-project.yaml
+
+.temp/
