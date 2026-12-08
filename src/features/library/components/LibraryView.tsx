@@ -63,7 +63,7 @@ export interface LibraryViewProps {
   onToggleFavorite: (docId: string) => void;
   onSoftDeleteDocument: (docId: string) => void;
   onCreateDocument?: (space: SpaceType, folderId?: string | null) => void;
-  onOpenTemplates?: () => void;
+  onOpenTemplates?: (space?: SpaceType) => void;
   onImportDoc?: () => void;
   onCreateFolder?: (space: SpaceType, parentId?: string | null) => void;
   onRecordAudioNote?: () => void;
@@ -886,7 +886,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    onOpenTemplates?.();
+                    const targetSpace = activeTab === 'company' ? 'company' : activeTab === 'mine' ? 'personal' : undefined;
+                    onOpenTemplates?.(targetSpace);
                     setShowNewDocMenu(false);
                   }}
                   className="w-full flex items-center gap-2.5 px-3.5 py-2 hover:bg-[var(--ui-hover)] transition-colors cursor-pointer"

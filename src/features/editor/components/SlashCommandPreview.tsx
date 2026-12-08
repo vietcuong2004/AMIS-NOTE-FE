@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { AudioLines, FileImage, FileText, Play, Paperclip, AtSign } from 'lucide-react';
 import { Block } from '@/types';
-import { TEMPLATES } from '@/mocks/mockData';
+import { findNoteTemplateById } from '@/features/templates/utils/templateStore';
 import { SlashCommand } from '../constants/slashCommands';
 import { employeeName } from '@/features/sharing/components/EmployeePicker';
 
@@ -39,7 +39,7 @@ function PreviewBlock({ block }: { block: Block }) {
 }
 
 export function SlashCommandPreview({ command }: { command: SlashCommand }) {
-  const blocks = useMemo(() => command.templateId ? TEMPLATES.find(template => template.id === command.templateId)?.createBlocks() : undefined, [command.templateId]);
+  const blocks = useMemo(() => command.templateId ? findNoteTemplateById(command.templateId)?.createBlocks() : undefined, [command.templateId]);
   const media = ['image', 'video', 'audio', 'file'].includes(command.type);
   const MediaIcon = command.type === 'image' ? FileImage : command.type === 'video' ? Play : command.type === 'audio' ? AudioLines : Paperclip;
   const example: Block = { id: 'preview', type: command.type, content: command.type.startsWith('h') ? command.title : 'Nội dung minh họa', properties: command.properties };

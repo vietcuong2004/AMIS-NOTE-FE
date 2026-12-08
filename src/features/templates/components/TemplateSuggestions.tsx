@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, Calendar, FileText, Target, Users, X } from 'lucide-react';
-import { TEMPLATES } from '@/mocks/mockData';
+import type { NoteTemplateItem } from '../types/templates';
 import { SlashCommandPreview } from '@/features/editor/components/SlashCommandPreview';
 
-type Template = (typeof TEMPLATES)[number];
+type Template = NoteTemplateItem;
 const icons: Record<string, typeof FileText> = {
   tpl_personal_note: FileText, tpl_meeting_minutes: Users, tpl_work_plan: Target,
   tpl_weekly_plan: Calendar, tpl_internal_doc: BookOpen,

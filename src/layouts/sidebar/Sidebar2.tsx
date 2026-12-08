@@ -76,6 +76,7 @@ export const Sidebar2: React.FC<SidebarProps> = ({
   onRoleChange,
   onOpenSpotlight,
   onUseTemplate,
+  onSpaceChange,
   onToggleFavorite,
   onSoftDeleteDocument,
   onDuplicateDocument,
@@ -159,6 +160,7 @@ export const Sidebar2: React.FC<SidebarProps> = ({
     const folder = folders.find(folder => folder.id === newFolderId);
     if (!folder) return;
     setSpaceTab(folder.space);
+    onSpaceChange?.(folder.space);
     if (folder.space === 'personal') setPersonalExpanded(true); else setCompanyExpanded(true);
     if (folder.parentId) {
       const ancestorIds = getFolderAncestors(folder.parentId, folders).map(item => item.id);
@@ -175,7 +177,10 @@ export const Sidebar2: React.FC<SidebarProps> = ({
   const locationKey = viewState.type === 'document' ? viewState.documentId : viewState.type === 'folder' ? viewState.folderId : null;
 
   useEffect(() => {
-    if (navigatedSpace) setSpaceTab(navigatedSpace);
+    if (navigatedSpace) {
+      setSpaceTab(navigatedSpace);
+      onSpaceChange?.(navigatedSpace);
+    }
   }, [locationKey, navigatedSpace]);
   const [shareDocument, setShareDocument] = useState<Document | null>(null);
   const [favoriteExpanded, setFavoriteExpanded] = useState(true);
@@ -632,7 +637,7 @@ export const Sidebar2: React.FC<SidebarProps> = ({
         <div className="shrink-0 p-2 relative" ref={menuRef}>
           <div className="flex items-center gap-2">
             <WorkspacePicker space={spaceTab} iconOnly={isIconOnlySpace}
-              onChange={space => { setSpaceTab(space); setShowQuickActionMenu(false); closeDocMenu(); onNavigate({ type: 'space_root', space }); }} />
+              onChange={space => { setSpaceTab(space); onSpaceChange?.(space); setShowQuickActionMenu(false); closeDocMenu(); onNavigate({ type: 'space_root', space }); }} />
 
             {/* Collapse button at the far right */}
             <button

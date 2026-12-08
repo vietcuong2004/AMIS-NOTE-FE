@@ -5,6 +5,7 @@ import { DocumentPageProps } from '@/features/library/types/pageTypes';
 import { PrivatePage } from '@/pages/private/PrivatePage';
 import { CompanyPage } from '@/pages/company/CompanyPage';
 import { TemplatesPage } from '@/pages/templates/TemplatesPage';
+import { TemplateEditorPage } from '@/pages/templates/TemplateEditorPage';
 import { LibraryPage } from '@/pages/library/LibraryPage';
 import { FavoritesPage } from '@/pages/favorites/FavoritesPage';
 import { UnclassifiedPage } from '@/pages/unclassified/UnclassifiedPage';
@@ -21,13 +22,15 @@ import { SearchPage } from '@/pages/search/SearchPage';
 
 export interface AppPagesProps extends DocumentPageProps {
   view: ViewState;
+  activeSpace?: SpaceType;
+  onSpaceChange?: (space: SpaceType) => void;
   onNavigate: (view: ViewState) => void;
   onUseTemplate: (id: string, space?: SpaceType, folderId?: string) => void;
   editor: Omit<ComponentProps<typeof BlockEditor>, 'document'>;
   trash: Omit<ComponentProps<typeof TrashPage>, 'documents'>;
 }
 
-export function AppPages({ view, onNavigate, onUseTemplate, editor, trash, ...workspace }: AppPagesProps) {
+export function AppPages({ view, activeSpace = 'personal', onSpaceChange, onNavigate, onUseTemplate, editor, trash, ...workspace }: AppPagesProps) {
   switch (view.type) {
     case 'space_root': return <FolderPage key={view.space} {...workspace} folderId={''} rootSpace={view.space} onNavigate={onNavigate} />;
     case 'mind_maps': return <MindMapTemplatesPage space={view.space}
@@ -40,7 +43,11 @@ export function AppPages({ view, onNavigate, onUseTemplate, editor, trash, ...wo
     }
     case 'private': return <PrivatePage {...workspace} />;
     case 'company': return <CompanyPage {...workspace} />;
-    case 'templates': return <TemplatesPage onUseTemplate={onUseTemplate} />;
+    case 'templates': return <TemplatesPage activeSpace={activeSpace}
+      onEditTemplate={templateId => onNavigate({ type: 'template_editor', templateId })}
+      onUseTemplate={(id, space) => onUseTemplate(id, space ?? activeSpace)} />;
+    case 'template_editor': return <TemplateEditorPage templateId={view.templateId} folders={workspace.folders}
+      editor={editor} onNavigate={onNavigate} />;
     case 'library': return <LibraryPage {...workspace} />;
     case 'favorite': return <FavoritesPage {...workspace} onNavigate={onNavigate} />;
     case 'recent': return <RecentPage {...workspace} />;

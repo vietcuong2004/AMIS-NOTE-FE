@@ -4,6 +4,8 @@ import { EXCEL_TEMPLATES } from '@/mocks/excelTemplates';
 import React, { useState, useEffect } from 'react';
 import { OnboardingTour } from '@/features/onboarding/OnboardingTour';
 import { UnsavedChangesDialog } from '@/features/documents/components/UnsavedChangesDialog';
+import { initializeDocumentHistory } from '@/features/history/utils/historyStore';
+import { findNoteTemplateById } from '@/features/templates/utils/templateStore';
 import {
   Document,
   Block,
@@ -63,6 +65,24 @@ export default function App() {
   const tour = useOnboardingTour();
   const tourActive = tour.phase !== null;
   const [currentRole, setCurrentRole] = useState<UserRole>('owner');
+  const [activeSpace, setActiveSpace] = useState<SpaceType>(() => {
+    if (viewState.type === 'company' || viewState.type === 'shared' || viewState.type === 'meeting_notes') return 'company';
+    if (viewState.type === 'space_root' || viewState.type === 'mind_maps' || viewState.type === 'excel_templates') return viewState.space;
+    if (viewState.type === 'folder') return folders.find(f => f.id === viewState.folderId)?.space ?? 'personal';
+    if (viewState.type === 'document') return documents.find(d => d.id === viewState.documentId)?.space ?? 'personal';
+    return 'personal';
+  });
+  useEffect(() => {
+    if (viewState.type === 'space_root' || viewState.type === 'mind_maps' || viewState.type === 'excel_templates') setActiveSpace(viewState.space);
+    else if (viewState.type === 'unclassified' && viewState.space) setActiveSpace(viewState.space);
+    else if (viewState.type === 'folder') {
+      const space = folders.find(f => f.id === viewState.folderId)?.space;
+      if (space) setActiveSpace(space);
+    } else if (viewState.type === 'document') {
+      const space = documents.find(d => d.id === viewState.documentId)?.space;
+      if (space) setActiveSpace(space);
+    }
+  }, [viewState, folders, documents]);
   const [isDocumentFullscreen, setIsDocumentFullscreen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
@@ -322,7 +342,7 @@ export default function App() {
   // Create new document from template
   const handleCreateFromTemplate = (templateId: string, spaceOverride?: SpaceType, folderId?: string) => {
     const excel = EXCEL_TEMPLATES.find(template => template.id === templateId);
-    const tpl = excel ?? TEMPLATES.find((t) => t.id === templateId) ?? MIND_MAP_TEMPLATES.find(t => t.id === templateId);
+    const tpl = excel ?? findNoteTemplateById(templateId) ?? MIND_MAP_TEMPLATES.find(t => t.id === templateId);
     if (!tpl) { addToast('Không tìm thấy mẫu tài liệu', 'error'); return; }
     const targetSpace: SpaceType = spaceOverride ?? tpl.space;
     const targetFolderId = spaceOverride || excel
@@ -359,6 +379,7 @@ export default function App() {
     if (!getStoredDocuments().some(doc => doc.id === newDocId)) {
       addToast('Không lưu được tài liệu. Bộ nhớ trình duyệt có thể đã đầy.', 'error'); return;
     }
+    initializeDocumentHistory(newDoc);
     setDocuments(newDocs);
     if (newDoc.space === 'company') setInitialEditDocId(newDocId);
     rawNavigate({ type: 'document', documentId: newDocId });
@@ -417,6 +438,7 @@ export default function App() {
     };
 
     const newDocs = upsertDocument(newDoc);
+    initializeDocumentHistory(newDoc);
     setDocuments(newDocs);
     setNewDocumentId(newDocId);
     if (space === 'company') setInitialEditDocId(newDocId);
@@ -475,6 +497,7 @@ export default function App() {
     };
 
     const newDocs = upsertDocument(newDoc);
+    initializeDocumentHistory(newDoc);
     setDocuments(newDocs);
     navigate({ type: 'document', documentId: newDocId });
     addToast('Đã tạo danh sách công việc');
@@ -724,9 +747,10 @@ export default function App() {
             onRoleChange={setCurrentRole}
             onOpenSpotlight={() => setIsSpotlightOpen(true)}
             onOpenOneAI={() => addToast('Tính năng Hỏi AI (One AI) sắp ra mắt', 'info')}
-            onCreateMeetingNote={() => handleCreateFromTemplate('tpl_meeting_minutes')}
+            onCreateMeetingNote={() => handleCreateFromTemplate('tpl_meeting_minutes', activeSpace)}
             onOpenTemplates={() => navigate({ type: 'templates' })}
             onUseTemplate={handleCreateFromTemplate}
+            onSpaceChange={setActiveSpace}
             onOpenChat={() => setChatModalOpen(true)}
             onCreateTaskList={handleCreateTaskList}
             onImportDoc={() => setShowImportModal(true)}
@@ -744,14 +768,14 @@ export default function App() {
 
       {/* Main View Port */}
       <main className="flex-1 min-w-0 flex flex-col h-full overflow-hidden print:h-auto print:overflow-visible bg-[var(--ui-surface)]">
-        <AppPages view={viewState} documents={documents} folders={folders}
+        <AppPages view={viewState} activeSpace={activeSpace} onSpaceChange={setActiveSpace} documents={documents} folders={folders}
           onNavigate={navigate} onUseTemplate={handleCreateFromTemplate}
           actions={{
             onOpenDocument: documentId => navigate({ type: 'document', documentId }),
             onToggleFavorite: handleToggleFavorite,
             onSoftDeleteDocument: handleSoftDeleteDocument,
             onCreateDocument: handleCreateDocument,
-            onOpenTemplates: () => navigate({ type: 'templates' }),
+            onOpenTemplates: (space?: SpaceType) => { if (space) setActiveSpace(space); navigate({ type: 'templates' }); },
             onNavigatePage: type => navigate({ type }),
             onImportDoc: () => setShowImportModal(true),
             onCreateFolder: handleCreateFolder,

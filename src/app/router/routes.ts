@@ -13,6 +13,7 @@ export function pathForView(view: ViewState): string {
     case 'excel_templates': return `/${view.space === 'personal' ? 'private' : 'company'}/excel-templates${view.folderId ? `?folder=${encodeURIComponent(view.folderId)}` : ''}`;
     case 'unclassified': return view.space ? `/library/${view.space === 'personal' ? 'private' : 'company'}/unclassified` : '/unclassified';
     case 'document': return `/documents/${encodeURIComponent(view.documentId)}`;
+    case 'template_editor': return `/templates/${encodeURIComponent(view.templateId)}`;
     case 'search': {
       const params = new URLSearchParams({ q: view.query });
       if (view.scope) {
@@ -59,6 +60,13 @@ export function viewForLocation(location: string): ViewState {
   if (path === '/company/unclassified' || path === '/library/company/unclassified') return { type: 'unclassified', space: 'company' };
   for (const [type, pagePath] of Object.entries(pagePaths)) {
     if (pagePath === path) return { type } as ViewState;
+  }
+  const tplMatch = path.match(/^\/templates\/([^/]+)$/);
+  if (tplMatch) {
+    try {
+      const templateId = decodeURIComponent(tplMatch[1]);
+      if (templateId) return { type: 'template_editor', templateId };
+    } catch { /* Invalid URL encoding falls through to not_found. */ }
   }
   const match = path.match(/^\/(documents|folders)\/([^/]+)$/);
   if (match) {

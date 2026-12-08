@@ -9,6 +9,11 @@ import {
   Bold,
   Italic,
   Underline,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+  ChevronDown,
   MessageSquare,
 } from 'lucide-react';
 import { BlockProperties, BlockType } from '@/types';
@@ -75,6 +80,13 @@ const COLOR_OPTIONS: { name: string; textClass: string; hex: string }[] = [
   { name: 'Đỏ', textClass: 'text-red-600', hex: '#DC2626' },
 ];
 
+const ALIGN_OPTIONS = [
+  { value: 'left', label: 'Căn trái', Icon: AlignLeft },
+  { value: 'center', label: 'Căn giữa', Icon: AlignCenter },
+  { value: 'right', label: 'Căn phải', Icon: AlignRight },
+  { value: 'justify', label: 'Căn đều 2 bên', Icon: AlignJustify },
+] as const;
+
 export const EditTextDialog: React.FC<EditTextDialogProps> = ({
   isOpen,
   position,
@@ -92,12 +104,14 @@ export const EditTextDialog: React.FC<EditTextDialogProps> = ({
   commentsOnly = false,
 }) => {
   const [activeSubmenu, setActiveSubmenu] = useState<SubmenuType>(null);
+  const [alignMenuOpen, setAlignMenuOpen] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Reset submenu without stealing focus from the editor
   useEffect(() => {
     if (isOpen) {
       setActiveSubmenu(null);
+      setAlignMenuOpen(false);
     }
   }, [isOpen]);
 
@@ -126,7 +140,7 @@ export const EditTextDialog: React.FC<EditTextDialogProps> = ({
 
   if (!isOpen) return null;
 
-  const dialogWidth = 320;
+  const dialogWidth = 348;
   const submenuWidth = 245;
   const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200;
   const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
@@ -168,16 +182,79 @@ export const EditTextDialog: React.FC<EditTextDialogProps> = ({
     >
       {/* MENU CẤP 1 (Primary Menu) */}
       <div
-        className="w-[320px] bg-[var(--ui-surface)] rounded-2xl border border-[var(--ui-border)] shadow-2xl overflow-hidden text-xs text-[var(--ui-text)] flex flex-col shrink-0"
+        className="w-[348px] bg-[var(--ui-surface)] rounded-2xl border border-[var(--ui-border)] shadow-2xl overflow-visible text-xs text-[var(--ui-text)] flex flex-col shrink-0"
         style={{ maxHeight: `${Math.min(480, maxAvailableHeight)}px` }}
       >
-        {!commentsOnly && <div role="toolbar" aria-label="Định dạng nhanh" className="grid grid-cols-[32px_32px_32px_minmax(0,1fr)_76px] items-center gap-1.5 border-b border-[var(--ui-border)] p-3">
+        {!commentsOnly && <div role="toolbar" aria-label="Định dạng nhanh" className="grid grid-cols-[30px_30px_30px_42px_minmax(0,1fr)_66px] items-center gap-1.5 border-b border-[var(--ui-border)] p-3">
           {([{ key: 'bold', label: 'Đậm', Icon: Bold }, { key: 'italic', label: 'Nghiêng', Icon: Italic }, { key: 'underline', label: 'Gạch chân', Icon: Underline }] as const).map(({ key, label, Icon }) =>
             <button key={key} type="button" title={label} aria-label={label} aria-pressed={!!formatting[key]}
               onMouseDown={event => event.preventDefault()} onClick={() => onFormat?.({ [key]: !formatting[key] })}
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${formatting[key] ? 'bg-blue-100 text-blue-600' : 'bg-[var(--ui-hover)] hover:bg-[var(--ui-hover-strong)]'}`}>
+              className={`flex h-8 w-full shrink-0 items-center justify-center rounded-lg ${formatting[key] ? 'bg-blue-100 text-blue-600' : 'bg-[var(--ui-hover)] hover:bg-[var(--ui-hover-strong)]'}`}>
               <Icon className="h-4 w-4" />
             </button>)}
+          <div className="relative">
+            {(() => {
+              const activeAlign = formatting.textAlign || 'left';
+              const CurrentAlignIcon = ALIGN_OPTIONS.find(option => option.value === activeAlign)?.Icon || AlignLeft;
+              return (
+                <>
+                  <button
+                    type="button"
+                    title="Căn lề"
+                    aria-label="Căn lề"
+                    aria-haspopup="menu"
+                    aria-expanded={alignMenuOpen}
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => {
+                      setActiveSubmenu(null);
+                      setAlignMenuOpen(prev => !prev);
+                    }}
+                    className={`flex h-8 w-full shrink-0 items-center justify-center gap-0.5 rounded-lg cursor-pointer ${
+                      formatting.textAlign && formatting.textAlign !== 'left'
+                        ? 'bg-blue-100 text-blue-600'
+                        : 'bg-[var(--ui-hover)] hover:bg-[var(--ui-hover-strong)]'
+                    }`}
+                  >
+                    <CurrentAlignIcon className="h-3.5 w-3.5" />
+                    <ChevronDown className="h-3 w-3 opacity-70" />
+                  </button>
+                  {alignMenuOpen && (
+                    <div
+                      role="menu"
+                      aria-label="Chọn căn lề"
+                      className="absolute left-0 top-9 z-50 w-44 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-1 shadow-xl space-y-0.5"
+                    >
+                      {ALIGN_OPTIONS.map(({ value, label, Icon }) => {
+                        const selected = activeAlign === value;
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={selected}
+                            onMouseDown={event => event.preventDefault()}
+                            onClick={() => {
+                              onFormat?.({ textAlign: value });
+                              setAlignMenuOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+                              selected ? 'bg-blue-50 font-medium text-blue-600' : 'text-[var(--ui-text)] hover:bg-[var(--ui-hover)]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <Icon className="h-3.5 w-3.5" />
+                              <span>{label}</span>
+                            </span>
+                            {selected && <Check className="h-3.5 w-3.5 text-blue-600" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </div>
           <select aria-label="Font chữ" value={formatting.fontFamily || 'Arial'} onChange={event => onFormat?.({ fontFamily: event.target.value })}
             className="h-8 w-full min-w-0 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-surface)] px-2 outline-none focus:ring-2 focus:ring-[#2383e2]/30">
             {['Arial', 'Times New Roman', 'Calibri', 'Verdana', 'Georgia', 'Tahoma', 'Courier New'].map(font => <option key={font} value={font}>{font}</option>)}
@@ -201,7 +278,10 @@ export const EditTextDialog: React.FC<EditTextDialogProps> = ({
 
               <button
                 type="button"
-                onClick={() => setActiveSubmenu((prev) => (prev === 'turnInto' ? null : 'turnInto'))}
+                onClick={() => {
+                  setAlignMenuOpen(false);
+                  setActiveSubmenu((prev) => (prev === 'turnInto' ? null : 'turnInto'));
+                }}
                 className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer group ${
                   activeSubmenu === 'turnInto' ? 'bg-[var(--ui-hover)]' : 'hover:bg-[var(--ui-hover)]'
                 }`}
@@ -215,7 +295,10 @@ export const EditTextDialog: React.FC<EditTextDialogProps> = ({
 
               <button
                 type="button"
-                onClick={() => setActiveSubmenu((prev) => (prev === 'color' ? null : 'color'))}
+                onClick={() => {
+                  setAlignMenuOpen(false);
+                  setActiveSubmenu((prev) => (prev === 'color' ? null : 'color'));
+                }}
                 className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition-colors cursor-pointer group ${
                   activeSubmenu === 'color' ? 'bg-[var(--ui-hover)]' : 'hover:bg-[var(--ui-hover)]'
                 }`}

@@ -52,6 +52,7 @@ function inlineStyleString(props?: BlockProperties): string {
   if (props.backgroundColor) styles.push(`background-color:${props.backgroundColor}`);
   if (props.fontFamily) styles.push(`font-family:${props.fontFamily}`);
   if (props.fontSize) styles.push(`font-size:${props.fontSize}px`);
+  if (props.textAlign) styles.push(`text-align:${props.textAlign}`);
   return styles.join(';');
 }
 
@@ -200,6 +201,9 @@ function parseRichHtmlFallback(html: string): Block[] | null {
     if (style.backgroundColor && style.backgroundColor !== 'transparent') props.backgroundColor = style.backgroundColor;
     if (style.fontFamily) props.fontFamily = style.fontFamily;
     if (style.fontSize && /^\d+px$/i.test(style.fontSize)) props.fontSize = Number.parseInt(style.fontSize, 10);
+    if (style.textAlign === 'left' || style.textAlign === 'center' || style.textAlign === 'right' || style.textAlign === 'justify') {
+      props.textAlign = style.textAlign;
+    }
     return props;
   };
 
@@ -397,7 +401,8 @@ export function mergePastedBlocks(
     !target.properties?.backgroundColor &&
     !target.properties?.bold &&
     !target.properties?.italic &&
-    !target.properties?.underline;
+    !target.properties?.underline &&
+    !target.properties?.textAlign;
 
   const next = [...existingBlocks];
   if (isEmptyPlainParagraph) {

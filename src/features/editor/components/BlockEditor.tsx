@@ -1,5 +1,6 @@
 import { TemplateSuggestions } from '@/features/templates/components/TemplateSuggestions';
-import { TEMPLATES } from '@/mocks/mockData';
+import { SaveAsTemplateModal } from '@/features/templates/components/SaveAsTemplateModal';
+import { findNoteTemplateById, useNoteTemplates } from '@/features/templates/utils/templateStore';
 import { formatDateTime } from '@/utils/dateTime';
 import { commandForShortcut } from '../constants/slashCommands';
 import { recordSlashCommand } from '../utils/slashHistory';
@@ -62,6 +63,15 @@ import { useDocumentComments } from '@/features/comments/hooks/useDocumentCommen
 import { commentBlockFields, commentRangeText, mapCommentAnchor } from '@/features/comments/utils/commentAnchors';
 import { canWriteComments } from '@/features/comments/types/comments';
 import type { CommentRange, CommentThread } from '@/features/comments/types/comments';
+import { VersionHistoryPanel } from '@/features/history/components/VersionHistoryPanel';
+import { VersionHistoryViewer } from '@/features/history/components/VersionHistoryViewer';
+import type { DocumentVersion } from '@/features/history/types/history';
+import {
+  currentHistoryAuthor,
+  formatHistoryDateTime,
+  getDocumentVersions,
+  recordDocumentVersion,
+} from '@/features/history/utils/historyStore';
 
 interface BlockEditorProps {
   document: Document;
@@ -84,6 +94,10 @@ interface BlockEditorProps {
   onAutoFocusTitleHandled?: () => void;
   isFullscreen?: boolean;
   onFullscreenChange?: (fullscreen: boolean) => void;
+  templateMode?: {
+    description?: string;
+    onBackToTemplates: () => void;
+  };
 }
 
 type PersonMention = NonNullable<BlockProperties['mention']>;
@@ -109,6 +123,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
   onAutoFocusTitleHandled,
   isFullscreen: isFullscreenProp,
   onFullscreenChange,
+  templateMode,
 }) => {
   const [renameOpen, setRenameOpen] = useState(false);
   const [dismissedTemplates, setDismissedTemplates] = useState<string[]>([]);
@@ -117,9 +132,10 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
   const isFullscreen = isFullscreenProp ?? internalFullscreen;
   const [doc, setDoc] = useState<Document>(document);
   const [savedSnapshot, setSavedSnapshot] = useState<Document>(document);
-  const isManualSaveSpace = doc.space === 'company';
+  const isTemplateMode = !!templateMode;
+  const isManualSaveSpace = !isTemplateMode && doc.space === 'company';
   const [isEditingCompanyDoc, setIsEditingCompanyDoc] = useState<boolean>(
-    () => document.space === 'company' && !['viewer', 'commenter'].includes(document.permission ?? 'owner') && startInEditMode,
+    () => !templateMode && document.space === 'company' && !['viewer', 'commenter'].includes(document.permission ?? 'owner') && startInEditMode,
   );
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
@@ -141,6 +157,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
 
   // Modals state
   const [shareOpen, setShareOpen] = useState(false);
+  const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
   const [groupMentionTarget, setGroupMentionTarget] = useState<MentionTarget | null>(null);
   const [personMentionTarget, setPersonMentionTarget] = useState<MentionTarget | null>(null);
   const [groupToInvite, setGroupToInvite] = useState<EmployeeGroup | null>(null);
@@ -192,8 +209,16 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
   useEffect(() => {
     setExtraBottomSpace(0);
     if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+    const docVersions = getDocumentVersions(document);
+    setVersions(docVersions);
+    setSelectedVersionId(docVersions[0]?.id ?? '');
+    setHistoryOpen(false);
   }, [document.id]);
 
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [versions, setVersions] = useState<DocumentVersion[]>(() => getDocumentVersions(document));
+  const [selectedVersionId, setSelectedVersionId] = useState<string>(() => getDocumentVersions(document)[0]?.id ?? '');
+  const [highlightChanges, setHighlightChanges] = useState(true);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [activeComment, setActiveComment] = useState<string>();
   const [commentDraft, setCommentDraft] = useState<{ anchor: CommentRange[]; quote: string; blocks: Block[] }>();
@@ -247,11 +272,15 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
     try {
       saveCallbackRef.current(targetDoc);
       setSaveStatus('saved');
+      if (!isTemplateMode) {
+        const nextVersions = recordDocumentVersion(targetDoc, currentHistoryAuthor(), { coalesceMs: 1500 });
+        setVersions(nextVersions);
+      }
     } catch {
       pendingSaveRef.current = targetDoc;
       setSaveStatus('error');
     }
-  }, []);
+  }, [isTemplateMode]);
 
   const commitSaveNow = useCallback((updatedDoc: Document) => {
     if (isManualSaveSpace) return;
@@ -282,6 +311,10 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
     setDoc(updated);
     setSavedSnapshot((prev) => ({ ...prev, ...patch, updatedAt: updated.updatedAt }));
     saveCallbackRef.current(updated);
+    if (patch.title !== undefined) {
+      const nextVersions = recordDocumentVersion(updated, currentHistoryAuthor());
+      setVersions(nextVersions);
+    }
   }, []);
 
   const handleEnterEditMode = useCallback(() => {
@@ -307,6 +340,8 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
       setIsEditingCompanyDoc(false);
       setCancelConfirmOpen(false);
       onDirtyChangeRef.current?.(nextDoc.id, false);
+      const nextVersions = recordDocumentVersion(nextDoc, currentHistoryAuthor());
+      setVersions(nextVersions);
       onToast('Đã lưu thay đổi tài liệu công ty');
       return true;
     } catch {
@@ -395,7 +430,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
   // Debounced auto-save function (personal workspace only; company workspace saves manually)
   const triggerAutoSave = useCallback(
     (updatedDoc: Document) => {
-      if (updatedDoc.space === 'company') return;
+      if (isManualSaveSpace) return;
       pendingSaveRef.current = updatedDoc;
       setSaveStatus('saving');
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -694,12 +729,13 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
     setSlashState({ isOpen: false, blockId: null, query: '' });
   };
 
-  const visibleTemplates = TEMPLATES.filter(template => !dismissedTemplates.includes(template.id));
+  const allNoteTemplates = useNoteTemplates();
+  const visibleTemplates = allNoteTemplates.filter(template => !dismissedTemplates.includes(template.id));
   const showTemplatePills = !templateApplied && visibleTemplates.length > 0 && !isReadOnly && doc.blocks.every(block => block.type === 'paragraph' && !block.content.trim());
   const handleInsertTemplate = (templateId: string) => {
     if (!showTemplatePills) return;
     const targetId = doc.blocks[0]?.id;
-    const template = TEMPLATES.find(item => item.id === templateId);
+    const template = findNoteTemplateById(templateId);
     const index = 0;
     if (!template) return;
     const inserted = template.createBlocks().map(original => {
@@ -752,7 +788,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
         const textType = ['paragraph', 'h1', 'h2', 'h3', 'h4', 'bullet', 'numbered', 'checklist', 'callout'].includes(type);
         const sourceText = b.properties?.listItems?.map(item => item.content).join('\n') ?? b.content;
         const content = preserveText && textType ? sourceText : '';
-        let props: BlockProperties = preserveText && textType ? { textColor: b.properties?.textColor, backgroundColor: b.properties?.backgroundColor, bold: b.properties?.bold, italic: b.properties?.italic, underline: b.properties?.underline, fontFamily: b.properties?.fontFamily, fontSize: b.properties?.fontSize, inlineLinks: b.properties?.inlineLinks, inlineGroupMentions: inlineMentionTextTypes.includes(type) ? b.properties?.inlineGroupMentions : undefined } : {};
+        let props: BlockProperties = preserveText && textType ? { textColor: b.properties?.textColor, backgroundColor: b.properties?.backgroundColor, bold: b.properties?.bold, italic: b.properties?.italic, underline: b.properties?.underline, fontFamily: b.properties?.fontFamily, fontSize: b.properties?.fontSize, textAlign: b.properties?.textAlign, inlineLinks: b.properties?.inlineLinks, inlineGroupMentions: inlineMentionTextTypes.includes(type) ? b.properties?.inlineGroupMentions : undefined } : {};
         if (['bullet', 'numbered', 'checklist'].includes(type)) props = {
           ...props, listItems: preserveText && b.properties?.listItems?.length ? b.properties.listItems : [{ id: `list_${crypto.randomUUID()}`, content, checked: false, inlineLinks: props.inlineLinks,
             ...(preserveText && b.properties?.inlineGroupMentions ? { inlineGroupMentions: b.properties.inlineGroupMentions } : {}) }],
@@ -1328,16 +1364,18 @@ function getTextareaSelectionCoords(
       /* Top Document Header: Multi-Document Tab Bar on top, Breadcrumb + Actions Toolbar on same row below */
       <div className="no-print sticky top-0 z-30 shrink-0 bg-[var(--ui-surface)]">
         {/* Multi-Document Tab Bar above Breadcrumb */}
-        <DocumentTabBar
-          tabs={resolvedTabs}
-          activeDocumentId={doc.id}
-          dirtyDocumentIds={resolvedDirtyTabIds}
-          onSelectTab={(documentId) => {
-            if (onSelectTab) onSelectTab(documentId);
-            else onNavigate?.({ type: 'document', documentId });
-          }}
-          onCloseTab={(documentId) => onCloseTab?.(documentId)}
-        />
+        {!templateMode && (
+          <DocumentTabBar
+            tabs={resolvedTabs}
+            activeDocumentId={doc.id}
+            dirtyDocumentIds={resolvedDirtyTabIds}
+            onSelectTab={(documentId) => {
+              if (onSelectTab) onSelectTab(documentId);
+              else onNavigate?.({ type: 'document', documentId });
+            }}
+            onCloseTab={(documentId) => onCloseTab?.(documentId)}
+          />
+        )}
 
         {/* Breadcrumb on left + Save Status & Action Buttons Toolbar on right (same row) */}
         <div
@@ -1345,27 +1383,49 @@ function getTextareaSelectionCoords(
           className="flex h-12 items-center justify-between gap-2 sm:gap-4 border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 sm:px-8"
         >
           <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-[var(--ui-text)]">
-            <button
-              type="button"
-              onClick={() => onNavigate?.({ type: doc.space === 'personal' ? 'private' : 'company' })}
-              className="truncate text-[var(--ui-text-secondary)] hover:text-[var(--ui-text)] hover:underline cursor-pointer"
-            >
-              {doc.space === 'personal' ? 'Ghi chép của tôi' : 'Tài liệu công ty'}
-            </button>
-            <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--ui-tertiary)]" />
-            {folderAncestors.map((ancestor) => (
-              <React.Fragment key={ancestor.id}>
+            {templateMode ? (
+              <>
                 <button
                   type="button"
-                  onClick={() => onNavigate?.({ type: 'folder', folderId: ancestor.id })}
+                  onClick={() => {
+                    flushPendingSave();
+                    templateMode.onBackToTemplates();
+                  }}
                   className="truncate text-[var(--ui-text-secondary)] hover:text-[var(--ui-text)] hover:underline cursor-pointer"
                 >
-                  {ancestor.name}
+                  Mẫu ghi chú
                 </button>
                 <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--ui-tertiary)]" />
-              </React.Fragment>
-            ))}
-            <span className="truncate font-semibold text-[var(--ui-text)]">{displayTitle}</span>
+                <span className="truncate font-semibold text-[var(--ui-text)]">{displayTitle}</span>
+                <span className="shrink-0 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-[#1f59b6]">
+                  Của tôi
+                </span>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.({ type: doc.space === 'personal' ? 'private' : 'company' })}
+                  className="truncate text-[var(--ui-text-secondary)] hover:text-[var(--ui-text)] hover:underline cursor-pointer"
+                >
+                  {doc.space === 'personal' ? 'Ghi chép của tôi' : 'Tài liệu công ty'}
+                </button>
+                <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--ui-tertiary)]" />
+                {folderAncestors.map((ancestor) => (
+                  <React.Fragment key={ancestor.id}>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.({ type: 'folder', folderId: ancestor.id })}
+                      className="truncate text-[var(--ui-text-secondary)] hover:text-[var(--ui-text)] hover:underline cursor-pointer"
+                    >
+                      {ancestor.name}
+                    </button>
+                    <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--ui-tertiary)]" />
+                  </React.Fragment>
+                ))}
+                <span className="truncate font-semibold text-[var(--ui-text)]">{displayTitle}</span>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -1373,8 +1433,24 @@ function getTextareaSelectionCoords(
 
             {/* Action Buttons Toolbar */}
             <div data-doc-header-actions className="flex items-center gap-2 shrink-0">
-              {renderCompanyModeActions()}
-              <DocumentRolePill role={currentRole} />
+              {templateMode ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    flushPendingSave();
+                    templateMode.onBackToTemplates();
+                  }}
+                  className="flex items-center gap-1.5 rounded-xl bg-[#1f59b6] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#194b9b] ios-interactive shadow-2xs cursor-pointer"
+                >
+                  <Check aria-hidden="true" className="h-3.5 w-3.5 stroke-[2]" />
+                  <span>Hoàn tất mẫu</span>
+                </button>
+              ) : (
+                <>
+                  {renderCompanyModeActions()}
+                  <DocumentRolePill role={currentRole} />
+                </>
+              )}
               <button
                 type="button"
                 aria-label="Xem toàn màn hình"
@@ -1392,56 +1468,75 @@ function getTextareaSelectionCoords(
                 <Download aria-hidden="true" className="h-4 w-4" /><span className="hidden sm:inline">Tải xuống Excel</span>
               </button>}
 
-              {/* Share Button */}
-              <button
-                type="button"
-                onClick={() => setShareOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--ui-surface)] border border-[var(--ui-border)] hover:bg-[var(--ui-hover)] text-[var(--ui-text)] transition-colors ios-interactive shadow-2xs cursor-pointer"
-              >
-                <UserPlus className="w-3.5 h-3.5 stroke-[1.75]" />
-                <span>Chia sẻ</span>
-              </button>
+              {!templateMode && (
+                <>
+                  {/* Share Button */}
+                  <button
+                    type="button"
+                    onClick={() => setShareOpen(true)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--ui-surface)] border border-[var(--ui-border)] hover:bg-[var(--ui-hover)] text-[var(--ui-text)] transition-colors ios-interactive shadow-2xs cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 stroke-[1.75]" />
+                    <span>Chia sẻ</span>
+                  </button>
 
-              {/* Print / Export PDF Button */}
-              <button
-                type="button"
-                onClick={handlePrintDocument}
-                title="In hoặc xuất PDF"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--ui-surface)] border border-[var(--ui-border)] hover:bg-[var(--ui-hover)] text-[var(--ui-text)] transition-colors ios-interactive shadow-2xs cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5 stroke-[1.75]" />
-                <span>In</span>
-              </button>
+                  {/* Print / Export PDF Button */}
+                  <button
+                    type="button"
+                    onClick={handlePrintDocument}
+                    title="In hoặc xuất PDF"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--ui-surface)] border border-[var(--ui-border)] hover:bg-[var(--ui-hover)] text-[var(--ui-text)] transition-colors ios-interactive shadow-2xs cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 stroke-[1.75]" />
+                    <span>In</span>
+                  </button>
 
-              {/* More options / utilities button (•••) */}
-              <div className="relative">
-                <button
-                  ref={moreButtonRef}
-                  type="button"
-                  onClick={() => setShowMoreMenu((prev) => !prev)}
-                  className="w-8 h-8 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] hover:bg-[var(--ui-hover)] flex items-center justify-center text-[var(--ui-text)] transition-colors ios-interactive shadow-2xs cursor-pointer"
-                  title="Tùy chọn khác"
-                >
-                  <MoreHorizontal className="w-4 h-4 stroke-[1.75]" />
-                </button>
+                  {/* More options / utilities button (•••) */}
+                  <div className="relative">
+                    <button
+                      ref={moreButtonRef}
+                      type="button"
+                      onClick={() => setShowMoreMenu((prev) => !prev)}
+                      className="w-8 h-8 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] hover:bg-[var(--ui-hover)] flex items-center justify-center text-[var(--ui-text)] transition-colors ios-interactive shadow-2xs cursor-pointer"
+                      title="Tùy chọn khác"
+                    >
+                      <MoreHorizontal className="w-4 h-4 stroke-[1.75]" />
+                    </button>
 
-                <DocumentActionMenu
-                  isOpen={showMoreMenu}
-                  isFavorite={doc.isFavorite}
-                  triggerRef={moreButtonRef}
-                  onClose={() => setShowMoreMenu(false)}
-                  onToggleFavorite={doc.space === 'personal' ? () => {
-                    onToggleFavorite(doc.id);
-                    setDoc((prev) => ({ ...prev, isFavorite: !prev.isFavorite }));
-                  } : undefined}
-                  onShare={() => setShareOpen(true)}
-                  onComments={() => setCommentsOpen(value => !value)}
-                  commentsOpen={commentsOpen}
-                  onRename={canEditDocument ? () => setRenameOpen(true) : undefined}
-                  onMove={canEditDocument ? openMoveDialog : undefined}
-                  onDelete={canEditDocument ? () => onSoftDeleteDocument(doc.id) : undefined}
-                />
-              </div>
+                    <DocumentActionMenu
+                      isOpen={showMoreMenu}
+                      isFavorite={doc.isFavorite}
+                      triggerRef={moreButtonRef}
+                      onClose={() => setShowMoreMenu(false)}
+                      onToggleFavorite={doc.space === 'personal' ? () => {
+                        onToggleFavorite(doc.id);
+                        setDoc((prev) => ({ ...prev, isFavorite: !prev.isFavorite }));
+                      } : undefined}
+                      onShare={() => setShareOpen(true)}
+                      onComments={() => { setHistoryOpen(false); setCommentsOpen(value => !value); }}
+                      commentsOpen={commentsOpen}
+                      onHistory={() => {
+                        if (!historyOpen) {
+                          if (!isManualSaveSpace) flushPendingSave();
+                          const latestVersions = getDocumentVersions(docRef.current);
+                          setVersions(latestVersions);
+                          setSelectedVersionId(latestVersions[0]?.id ?? '');
+                          setHighlightChanges(true);
+                          setCommentsOpen(false);
+                          setHistoryOpen(true);
+                        } else {
+                          setHistoryOpen(false);
+                        }
+                      }}
+                      historyOpen={historyOpen}
+                      onSaveAsTemplate={!mindMap && !spreadsheet ? () => setSaveTemplateOpen(true) : undefined}
+                      onRename={canEditDocument ? () => setRenameOpen(true) : undefined}
+                      onMove={canEditDocument ? openMoveDialog : undefined}
+                      onDelete={canEditDocument ? () => onSoftDeleteDocument(doc.id) : undefined}
+                    />
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -1449,6 +1544,70 @@ function getTextareaSelectionCoords(
       )}
 
       <div className="relative flex min-h-0 min-w-0 flex-1 print:block">
+      {historyOpen && versions.length > 0 ? (() => {
+        const selectedIdx = Math.max(0, versions.findIndex(v => v.id === selectedVersionId));
+        const selectedVersion = versions[selectedIdx] ?? versions[0];
+        const previousVersion = versions[selectedIdx + 1];
+        const handleRestore = (version: DocumentVersion) => {
+          if (!canEditDocument) return;
+          if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+          pendingSaveRef.current = null;
+          const restoredDoc: Document = {
+            ...docRef.current,
+            title: version.title,
+            blocks: structuredClone(version.blocks),
+            updatedAt: new Date().toISOString(),
+          };
+          saveCallbackRef.current(restoredDoc);
+          docRef.current = restoredDoc;
+          setDoc(restoredDoc);
+          setSavedSnapshot(restoredDoc);
+          if (isManualSaveSpace) {
+            setIsEditingCompanyDoc(false);
+            setCancelConfirmOpen(false);
+            onDirtyChangeRef.current?.(restoredDoc.id, false);
+          } else {
+            setSaveStatus('saved');
+          }
+          const nextVersions = recordDocumentVersion(restoredDoc, currentHistoryAuthor(), {
+            isRestored: true,
+            restoredFromAt: version.createdAt,
+          });
+          setVersions(nextVersions);
+          setSelectedVersionId(nextVersions[0]?.id ?? '');
+          setHistoryOpen(false);
+          onToast(`Đã khôi phục phiên bản lúc ${formatHistoryDateTime(version.createdAt)}`);
+        };
+        return (
+          <>
+            <VersionHistoryViewer
+              selectedVersion={selectedVersion}
+              previousVersion={previousVersion}
+              isLatest={selectedIdx === 0}
+              highlightChanges={highlightChanges}
+              canRestore={canEditDocument}
+              onExit={() => {
+                setHistoryOpen(false);
+                moreButtonRef.current?.focus({ preventScroll: true });
+              }}
+              onRestoreVersion={handleRestore}
+            />
+            <VersionHistoryPanel
+              versions={versions}
+              selectedVersionId={selectedVersion.id}
+              highlightChanges={highlightChanges}
+              canRestore={canEditDocument}
+              onSelectVersion={setSelectedVersionId}
+              onToggleHighlight={setHighlightChanges}
+              onRestoreVersion={handleRestore}
+              onClose={() => {
+                setHistoryOpen(false);
+                moreButtonRef.current?.focus({ preventScroll: true });
+              }}
+            />
+          </>
+        );
+      })() : <>
       {/* Editor Canvas */}
       {mindMap ? <>
         <h1 className="hidden text-2xl font-bold print:block">{doc.title}</h1>
@@ -1727,9 +1886,10 @@ function getTextareaSelectionCoords(
           setActiveComment(id);
           return true;
         }} />}
+      </>}
       </div>
 
-      {showTemplatePills && <TemplateSuggestions templates={visibleTemplates} onSelect={handleInsertTemplate}
+      {!templateMode && !historyOpen && showTemplatePills && <TemplateSuggestions templates={visibleTemplates} onSelect={handleInsertTemplate}
         onDismiss={id => setDismissedTemplates(previous => [...previous, id])} />}
 
       {/* Modals */}
@@ -1767,10 +1927,16 @@ function getTextareaSelectionCoords(
         }}
         onToast={onToast}
       />
+      <SaveAsTemplateModal
+        isOpen={saveTemplateOpen}
+        document={doc}
+        onClose={() => setSaveTemplateOpen(false)}
+        onSaved={saved => onToast(`Đã lưu mẫu "${saved.title}"`)}
+      />
 
       {/* Floating Text Selection Format Dialog matching user screenshot */}
       <EditTextDialog
-        isOpen={editTextDialog.isOpen && (!isReadOnly || (canComment && !!editTextDialog.commentAnchor?.length))}
+        isOpen={!historyOpen && editTextDialog.isOpen && (!isReadOnly || (canComment && !!editTextDialog.commentAnchor?.length))}
         position={editTextDialog.position}
         selectedText={editTextDialog.selectedText}
         blockId={editTextDialog.blockId}

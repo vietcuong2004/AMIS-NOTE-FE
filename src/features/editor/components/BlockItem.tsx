@@ -837,6 +837,7 @@ export const BlockItem: React.FC<BlockItemProps> = ({
         ${block.properties?.bold !== undefined ? '[&_textarea]:[font-weight:inherit] [&_input]:[font-weight:inherit] [&_[data-linked-text]]:[font-weight:inherit] [&_[data-print-mirror]]:[font-weight:inherit]' : ''}
         ${block.properties?.fontSize ? '[&_textarea]:text-[length:inherit] [&_input]:text-[length:inherit] [&_[data-linked-text]]:text-[length:inherit] [&_[data-print-mirror]]:text-[length:inherit]' : ''}
         ${block.properties?.fontFamily ? '[&_textarea]:[font-family:inherit] [&_input]:[font-family:inherit] [&_[data-linked-text]]:[font-family:inherit] [&_[data-print-mirror]]:[font-family:inherit]' : ''}
+        ${block.properties?.textAlign ? '[&_textarea]:[text-align:inherit] [&_input]:[text-align:inherit] [&_[data-linked-text]]:[text-align:inherit] [&_[data-print-mirror]]:[text-align:inherit]' : ''}
         ${block.properties?.italic ? '[&_textarea]:italic [&_input]:italic [&_[data-linked-text]]:italic [&_[data-print-mirror]]:italic' : ''}
         ${block.properties?.underline ? '[&_textarea]:underline [&_input]:underline [&_[data-linked-text]]:underline [&_[data-print-mirror]]:underline' : ''}
       `} style={{
@@ -845,6 +846,7 @@ export const BlockItem: React.FC<BlockItemProps> = ({
         textDecoration: block.properties?.underline ? 'underline' : undefined,
         fontFamily: block.properties?.fontFamily,
         fontSize: block.properties?.fontSize ? `${block.properties.fontSize}px` : undefined,
+        textAlign: block.properties?.textAlign,
         color: block.properties?.textColor,
         backgroundColor: block.properties?.backgroundColor,
         ...(block.properties?.textColor ? { '--ui-text': block.properties.textColor } : {}),

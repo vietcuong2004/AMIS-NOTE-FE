@@ -62,6 +62,7 @@ interface SidebarProps {
   onCreateMeetingNote?: () => void;
   onOpenTemplates?: () => void;
   onUseTemplate?: (templateId: string, space?: SpaceType) => void;
+  onSpaceChange?: (space: SpaceType) => void;
   onOpenChat: () => void;
   onCreateTaskList?: () => void;
   onImportDoc?: () => void;
@@ -98,6 +99,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onRoleChange,
   onOpenSpotlight,
   onUseTemplate,
+  onSpaceChange,
   onToggleFavorite,
   onSoftDeleteDocument,
   onDuplicateDocument,
@@ -179,6 +181,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const folder = folders.find(folder => folder.id === newFolderId);
     if (!folder) return;
     setSpaceTab(folder.space);
+    onSpaceChange?.(folder.space);
     if (folder.space === 'personal') setPersonalExpanded(true); else setCompanyExpanded(true);
     if (folder.parentId) {
       const ancestorIds = getFolderAncestors(folder.parentId, folders).map(item => item.id);
@@ -199,7 +202,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     : viewState.type === 'unclassified' ? viewState.space
     : viewState.type === 'space_root' || viewState.type === 'mind_maps' || viewState.type === 'excel_templates' ? viewState.space : undefined;
   useEffect(() => {
-    if (navigatedSpace) setSpaceTab(navigatedSpace);
+    if (navigatedSpace) {
+      setSpaceTab(navigatedSpace);
+      onSpaceChange?.(navigatedSpace);
+    }
   }, [locationKey, navigatedSpace]);
   const [shareDocument, setShareDocument] = useState<Document | null>(null);
   const [favoriteExpanded, setFavoriteExpanded] = useState(true);
@@ -798,8 +804,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {(['personal', 'company'] as const).map(space => <button key={space} type="button"
               role="tab" id={`space-tab-${space}`} aria-controls={`space-panel-${space}`}
               aria-selected={spaceTab === space} tabIndex={spaceTab === space ? 0 : -1}
-              onClick={() => { setSpaceTab(space); onNavigate({ type: 'space_root', space }); }}
-              onDragEnter={() => setSpaceTab(space)}
+              onClick={() => { setSpaceTab(space); onSpaceChange?.(space); onNavigate({ type: 'space_root', space }); }}
+              onDragEnter={() => { setSpaceTab(space); onSpaceChange?.(space); }}
               onDragOver={(e) => {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = 'move';
@@ -810,6 +816,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   event.preventDefault();
                   const target = event.key === 'Home' ? 'personal' : event.key === 'End' ? 'company' : space === 'personal' ? 'company' : 'personal';
                   setSpaceTab(target);
+                  onSpaceChange?.(target);
                   onNavigate({ type: 'space_root', space: target });
                   document.getElementById(`space-tab-${target}`)?.focus();
                 }

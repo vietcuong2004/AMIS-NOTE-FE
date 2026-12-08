@@ -167,6 +167,7 @@ export interface BlockProperties {
   underline?: boolean;
   fontFamily?: string;
   fontSize?: number;
+  textAlign?: 'left' | 'center' | 'right' | 'justify';
   listItems?: { id: string; content: string; placeholder?: string; checked?: boolean; level?: number; inlineLinks?: InlineLink[]; inlineGroupMentions?: InlineMention[] }[];
   textColor?: string;
   backgroundColor?: string;
@@ -291,5 +292,6 @@ export type ViewState =
   | { type: 'meeting_notes' }
   | { type: 'library' }
   | { type: 'templates' }
+  | { type: 'template_editor'; templateId: string }
   | { type: 'trash' }
   | { type: 'folder'; folderId: string };

@@ -531,7 +531,8 @@ test('new document template pills insert all five templates and disappear after 
 });
 
 test('document template hints are placeholders and typing saves only the entered values', async () => {
-  await mount('/templates');
+  await mount('/company');
+  await click(button('Mẫu ghi chú', document.querySelector('aside')!));
   await click(document.querySelector('main article button[aria-label="Sử dụng mẫu Biên bản cuộc họp"]'));
   const path = window.location.pathname;
   const findField = (hint: string) => document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[placeholder="${hint}"]`)!;
@@ -2854,7 +2855,7 @@ test('all library template actions create, persist and open distinct document UR
     const id = decodeURIComponent(window.location.pathname.split('/').pop()!);
     documentIds.add(id);
     const saved = getStoredDocuments().find(doc => doc.id === id)!;
-    assert.equal(saved.space, template.space);
+    assert.equal(saved.space, 'personal');
     assert.equal(saved.blocks.length, template.createBlocks().length);
     if (saved.blocks[0]?.type === 'mind_map') {
       assert(document.querySelector('.mind-map-canvas--page'));
@@ -2904,7 +2905,9 @@ test('mind map, Excel, and library templates use the same card design', async ()
     const selectedCard = document.querySelectorAll('main article[data-selected]');
     assert.deepEqual(Array.from(selectedCard), [card]);
     assert(selectedCard[0].querySelector('button[aria-label^="Sử dụng mẫu "]'));
-    assert(document.querySelector(`main aside[aria-label="Xem trước ${title}"]`));
+    const previewDialog = document.querySelector(`[role="dialog"][aria-label="Xem trước ${title}"]`);
+    assert(previewDialog);
+    await click(previewDialog.querySelector('button[aria-label="Đóng xem trước"]'));
   }
 });
 
@@ -3943,6 +3946,13 @@ test('selecting text by mouse or keyboard opens EditTextDialog and clearing sele
   assert.equal(formatted.style.fontSize, '24px');
   assert.equal(formatted.style.fontStyle, 'italic');
   assert.equal(formatted.style.textDecoration, 'underline');
+
+  // Text alignment button next to Underline supports left, center, right, and justify
+  for (const [label, expectedAlign] of [['Căn giữa', 'center'], ['Căn phải', 'right'], ['Căn đều 2 bên', 'justify'], ['Căn trái', 'left']] as const) {
+    await click(dialog.querySelector('button[aria-label="Căn lề"]'));
+    await click(button(label, dialog.querySelector('[aria-label="Chọn căn lề"]')!));
+    assert.equal(formatted.style.textAlign, expectedAlign);
+  }
 
   // Clicking the same field collapses the range before mouseup reads the selection again.
   await act(async () => {
@@ -5772,4 +5782,196 @@ test('meeting minutes template follows the briefing minutes structure and tables
     assert(main.textContent?.includes(heading), `Missing heading: ${heading}`);
   }
   assert.equal(main.querySelectorAll('table').length, 10);
+});
+
+test('editor more menu opens revision history sidebar, highlights additions in green and deletions in red, and records manual company edits', async () => {
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
+  const { INITIAL_DOCUMENTS } = await import('@/mocks/mockData');
+  saveStoredDocuments([
+    {
+      ...structuredClone(INITIAL_DOCUMENTS[0]),
+      id: 'hist-company-doc',
+      title: 'Tài liệu kiểm tra lịch sử',
+      space: 'company',
+      folderId: null,
+      permission: 'owner',
+      isPrivate: false,
+      createdAt: '2026-12-05T08:00:00Z',
+      updatedAt: '2026-12-06T15:30:00Z',
+      blocks: [
+        { id: 'hb-1', type: 'paragraph', content: 'Nội dung ban đầu giữ lại' },
+        { id: 'hb-2', type: 'paragraph', content: 'Dòng này sẽ bị thay thế' },
+      ],
+    },
+  ]);
+
+  await mount('/documents/hist-company-doc');
+  await click(document.querySelector('button[title="Tùy chọn khác"]'));
+  await click(button('Lịch sử chỉnh sửa'));
+
+  const sidebar = () => document.querySelector<HTMLElement>('[data-history-sidebar]');
+  assert(sidebar(), 'Revision history sidebar should appear');
+  const cards = sidebar()!.querySelectorAll('[data-history-version-card]');
+  assert(cards.length >= 2, 'Expected collaborator version cards');
+  assert.match(sidebar()!.textContent || '', /Phiên bản hiện tại/);
+  assert.match(sidebar()!.textContent || '', /\d{2}:\d{2}, \d{2}\/\d{2}\/\d{4}/);
+
+  // Current seeded version shows both green added/updated highlights and red deleted draft line
+  const canvas = () => document.querySelector<HTMLElement>('[data-history-canvas]');
+  assert(canvas()!.querySelectorAll('[data-diff-kind="added"]').length >= 1, 'Expected green highlight for added/updated lines');
+  assert(canvas()!.querySelectorAll('[data-diff-kind="removed"]').length >= 1, 'Expected red highlight for removed lines');
+
+  // Toggling highlight checkbox removes diff markers
+  const highlightCheckbox = sidebar()!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  assert.equal(highlightCheckbox.checked, true);
+  await act(async () => {
+    highlightCheckbox.click();
+  });
+  assert.equal(canvas()!.querySelectorAll('[data-diff-kind]').length, 0);
+
+  // Exit history, enter edit mode, edit and manually save a new version
+  await click(document.querySelector('button[aria-label="Thoát lịch sử chỉnh sửa"]'));
+  assert.equal(sidebar(), null);
+
+  await click(document.querySelector('button[aria-label="Chỉnh sửa tài liệu"]'));
+  const secondTextarea = document.querySelector<HTMLTextAreaElement>('[data-block-id="hb-2"] textarea')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(secondTextarea, 'Dòng đã được chỉnh sửa mới');
+    secondTextarea.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  await click(document.querySelector('button[aria-label="Lưu thay đổi"]'));
+
+  await click(document.querySelector('button[title="Tùy chọn khác"]'));
+  await click(button('Lịch sử chỉnh sửa'));
+  assert(sidebar()!.querySelectorAll('[data-history-version-card]').length === cards.length + 1);
+  assert.match(canvas()!.textContent || '', /Dòng này sẽ bị thay thế/);
+  assert.match(canvas()!.textContent || '', /Dòng đã được chỉnh sửa mới/);
+  const removedTexts = Array.from(canvas()!.querySelectorAll('[data-diff-kind="removed"]')).map(el => el.textContent);
+  const addedTexts = Array.from(canvas()!.querySelectorAll('[data-diff-kind="added"]')).map(el => el.textContent);
+  assert(removedTexts.some(t => t?.includes('Dòng này sẽ bị thay thế')));
+  assert(addedTexts.some(t => t?.includes('Dòng đã được chỉnh sửa mới')));
+});
+
+test('users can create custom note templates via dialog, edit in BlockEditor, filter by "Của tôi" / "Có sẵn", and save any note as a template', async () => {
+  const setControlValue = async (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, value);
+      el.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+  };
+
+  // 1. Click "Tạo mẫu" -> open dialog -> Cancel stays on /templates
+  await mount('/templates');
+  await click(document.querySelector('button[aria-label="Tạo mẫu"]'));
+  let createDialog = document.querySelector<HTMLElement>('[role="dialog"][aria-labelledby="create-template-dialog-title"]');
+  assert(createDialog, 'CreateTemplateDialog should open');
+  await click(button('Hủy', createDialog));
+  assert.equal(document.querySelector('[role="dialog"][aria-labelledby="create-template-dialog-title"]'), null);
+  assert.equal(window.location.pathname, '/templates');
+
+  // 2. Click "Tạo mẫu" -> fill name & short description -> click "Tạo" -> opens real BlockEditor
+  await click(document.querySelector('button[aria-label="Tạo mẫu"]'));
+  createDialog = document.querySelector<HTMLElement>('[role="dialog"][aria-labelledby="create-template-dialog-title"]');
+  assert(createDialog);
+  await setControlValue(createDialog.querySelector<HTMLInputElement>('input[aria-label="Tên mẫu"]')!, 'Mẫu báo cáo Sprint');
+  await setControlValue(createDialog.querySelector<HTMLTextAreaElement>('textarea[aria-label="Mô tả ngắn"]')!, 'Tổng kết mục tiêu và vướng mắc theo Sprint');
+  await click(button('Tạo', createDialog));
+
+  assert.match(window.location.pathname, /^\/templates\/tpl_custom_/);
+  assert(document.querySelector('#document-editor-container'), 'Real BlockEditor should mount for template editing');
+  assert.equal(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Tiêu đề ghi chú"]')?.value, 'Mẫu báo cáo Sprint');
+
+  const firstBlockInput = document.querySelector<HTMLTextAreaElement>('#document-editor-container [data-block-id] textarea')!;
+  await setControlValue(firstBlockInput, '1. Mục tiêu Sprint');
+  await click(button('Hoàn tất mẫu'));
+
+  assert.equal(window.location.pathname, '/templates');
+  const sprintCard = Array.from(document.querySelectorAll('main article')).find(card => card.textContent?.includes('Mẫu báo cáo Sprint'));
+  assert(sprintCard, 'Created custom template card should appear in gallery');
+  assert.equal(sprintCard.querySelector('[data-template-origin-pill="custom"]')?.textContent, 'Của tôi');
+
+  // Filter by "Của tôi" and "Có sẵn"
+  await click(button('Của tôi', document.querySelector('[aria-label="Phạm vi mẫu"]')!));
+  assert.equal(document.querySelectorAll('main article').length, 1);
+  await click(button('Có sẵn', document.querySelector('[aria-label="Phạm vi mẫu"]')!));
+  assert(!Array.from(document.querySelectorAll('main article')).some(card => card.textContent?.includes('Mẫu báo cáo Sprint')));
+  await click(button('Tất cả', document.querySelector('[aria-label="Phạm vi mẫu"]')!));
+
+  // Use custom template while in personal workspace -> creates inside personal space
+  await click(document.querySelector('button[aria-label="Sử dụng mẫu Mẫu báo cáo Sprint"]'));
+  assert.match(window.location.pathname, /^\/documents\/doc_/);
+  assert.match(document.querySelector('main')?.textContent || '', /1\. Mục tiêu Sprint/);
+  const createdFromSprintId = decodeURIComponent(window.location.pathname.split('/').pop()!);
+  assert.equal(getStoredDocuments().find(d => d.id === createdFromSprintId)?.space, 'personal');
+
+  // 3. Save an open document as a template via More menu ("...")
+  await click(document.querySelector('button[title="Tùy chọn khác"]'));
+  await click(button('Lưu thành mẫu'));
+  const saveDialog = document.querySelector<HTMLElement>('[role="dialog"][aria-labelledby="save-template-modal-title"]');
+  assert(saveDialog, 'SaveAsTemplateModal should open');
+  await setControlValue(saveDialog.querySelector<HTMLInputElement>('input[aria-label="Tên mẫu"]')!, 'Mẫu lưu từ tài liệu');
+  await click(saveDialog.querySelector('button[aria-label="Mẫu của tôi"]'));
+  await click(button('Lưu mẫu', saveDialog));
+  assert.equal(document.querySelector('[role="dialog"][aria-labelledby="save-template-modal-title"]'), null);
+
+  // Verify saved template shows up under "Của tôi" pill and can be deleted
+  await mount('/templates');
+  await click(button('Của tôi', document.querySelector('[aria-label="Phạm vi mẫu"]')!));
+  assert(Array.from(document.querySelectorAll('main article')).some(card => card.textContent?.includes('Mẫu lưu từ tài liệu')));
+  await click(document.querySelector('button[aria-label="Xem trước Mẫu lưu từ tài liệu"]'));
+  await click(document.querySelector('button[aria-label="Xóa mẫu Mẫu lưu từ tài liệu"]'));
+  await click(button('Xóa', document.querySelector('[role="dialog"][aria-label="Xem trước Mẫu lưu từ tài liệu"]')!));
+  assert(!Array.from(document.querySelectorAll('main article')).some(card => card.textContent?.includes('Mẫu lưu từ tài liệu')));
+});
+
+test('template cards display "Có sẵn" gray pill and create new docs inside the active workspace', async () => {
+  // 1. From personal space ("Ghi chép của tôi"), built-in templates display gray "Có sẵn" pill and using "Biên bản cuộc họp" creates in personal space
+  await mount('/private');
+  await click(button('Mẫu ghi chú', document.querySelector('aside')!));
+  const cards = Array.from(document.querySelectorAll('main article'));
+  assert(cards.length > 0);
+  for (const card of cards) {
+    const pill = card.querySelector('[data-template-origin-pill]');
+    assert(pill, 'Every template card must display an origin pill');
+    assert.equal(pill.textContent, 'Có sẵn');
+    assert.equal(pill.getAttribute('data-template-origin-pill'), 'system');
+  }
+  const meetingCard = cards.find(card => card.textContent?.includes('Biên bản cuộc họp'))!;
+  await click(meetingCard.querySelector('button[aria-label="Sử dụng mẫu Biên bản cuộc họp"]'));
+  const personalDocId = decodeURIComponent(window.location.pathname.split('/').pop()!);
+  const personalDoc = getStoredDocuments().find(doc => doc.id === personalDocId)!;
+  assert.equal(personalDoc.space, 'personal');
+  assert.equal(document.querySelector('[data-doc-breadcrumb-row]')?.textContent?.includes('Ghi chép của tôi'), true);
+
+  // 2. From company space ("Tài liệu công ty"), using "Ghi chú cá nhân" creates in company space
+  await mount('/company');
+  await click(button('Mẫu ghi chú', document.querySelector('aside')!));
+  const personalCard = Array.from(document.querySelectorAll('main article')).find(card => card.textContent?.includes('Ghi chú cá nhân'))!;
+  assert.equal(personalCard.querySelector('[data-template-origin-pill]')?.textContent, 'Có sẵn');
+
+  await click(personalCard.querySelector('button[aria-label="Sử dụng mẫu Ghi chú cá nhân"]'));
+  const companyDocId = decodeURIComponent(window.location.pathname.split('/').pop()!);
+  const companyDoc = getStoredDocuments().find(doc => doc.id === companyDocId)!;
+  assert.equal(companyDoc.space, 'company');
+  assert.equal(document.querySelector('[data-doc-breadcrumb-row]')?.textContent?.includes('Tài liệu công ty'), true);
+});
+
+test('templates gallery shows "Xem trước" button on cards and opens centered preview dialog on click', async () => {
+  await mount('/templates');
+  assert.equal(document.querySelector('[data-template-preview-dialog]'), null);
+  assert.equal(document.querySelector('main aside'), null);
+
+  const previewBtn = document.querySelector('button[aria-label="Xem trước Biên bản cuộc họp"]');
+  assert(previewBtn);
+  assert.equal(previewBtn.textContent?.trim(), 'Xem trước');
+  await click(previewBtn);
+
+  const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][data-template-preview-dialog]');
+  assert(dialog(), 'Centered preview dialog should open after clicking Xem trước');
+  assert.equal(dialog()!.getAttribute('aria-label'), 'Xem trước Biên bản cuộc họp');
+  assert.equal(dialog()!.querySelector('[data-template-preview-pager]'), null);
+  assert.equal(button('Nhân bản thành mẫu mới', dialog()!), undefined);
+
+  await click(dialog()!.querySelector('button[aria-label="Đóng xem trước"]'));
+  assert.equal(dialog(), null);
 });
