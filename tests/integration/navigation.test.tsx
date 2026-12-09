@@ -5663,12 +5663,14 @@ test('personal workspace auto-saves continuously while company workspace opens i
 
   // 2. Company workspace with viewer role: view mode only, no Edit button
   await mount('/documents/ws-company-viewer');
-  assert.equal(document.querySelector('[data-doc-mode="view"]')?.textContent?.trim(), 'Chế độ xem');
+  assert.equal(document.querySelector('[data-doc-mode="view"]'), null);
+  assert.equal(document.querySelector('[data-doc-mode="edit"]'), null);
   assert.equal(document.querySelector('button[aria-label="Chỉnh sửa tài liệu"]'), null);
 
   // 3. Company workspace with editor role: starts in View mode, requires clicking Edit, tracks unsaved dot & confirms leave
   await mount('/documents/ws-company-doc');
-  assert.equal(document.querySelector('[data-doc-mode="view"]')?.textContent?.trim(), 'Chế độ xem');
+  assert.equal(document.querySelector('[data-doc-mode="view"]'), null);
+  assert.equal(document.querySelector('[data-doc-mode="edit"]'), null);
   const companyTitle = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Tiêu đề ghi chú"]')!;
   const companyBlockInput = () => document.querySelector<HTMLTextAreaElement>('[data-block-id="ws-c-1"] textarea')!;
   assert.equal(companyTitle().disabled, true);
@@ -5707,7 +5709,8 @@ test('personal workspace auto-saves continuously while company workspace opens i
 
   await click(document.querySelector('button[aria-label="Hủy chỉnh sửa"]'));
   await click(button('Bỏ thay đổi', document.querySelector('[role="alertdialog"]')!));
-  assert.equal(document.querySelector('[data-doc-mode="view"]')?.textContent?.trim(), 'Chế độ xem');
+  assert.equal(document.querySelector('[data-doc-mode="edit"]'), null);
+  assert.equal(companyTitle().disabled, true);
   assert.equal(companyBlockInput().value, 'Nội dung công ty gốc');
   assert.equal(document.querySelector('[data-doc-tab-dirty="ws-company-doc"]'), null);
 
@@ -5729,7 +5732,8 @@ test('personal workspace auto-saves continuously while company workspace opens i
 
   // Return to company doc and verify manual Ctrl+S save returns to View mode
   await click(document.querySelector('[data-doc-tab="ws-company-doc"] button[role="tab"]'));
-  assert.equal(document.querySelector('[data-doc-mode="view"]')?.textContent?.trim(), 'Chế độ xem');
+  assert.equal(document.querySelector('[data-doc-mode="edit"]'), null);
+  assert.equal(companyTitle().disabled, true);
   await click(document.querySelector('button[aria-label="Chỉnh sửa tài liệu"]'));
   await act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(companyBlockInput(), 'Lưu bằng Ctrl+S');
@@ -5738,7 +5742,8 @@ test('personal workspace auto-saves continuously while company workspace opens i
   await act(async () => {
     window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }));
   });
-  assert.equal(document.querySelector('[data-doc-mode="view"]')?.textContent?.trim(), 'Chế độ xem');
+  assert.equal(document.querySelector('[data-doc-mode="edit"]'), null);
+  assert.equal(companyTitle().disabled, true);
   assert.equal(getStoredDocuments().find(d => d.id === 'ws-company-doc')?.blocks[0].content, 'Lưu bằng Ctrl+S');
 
   // 4. Creating a brand-new document in company workspace opens directly in Edit mode
@@ -5754,7 +5759,8 @@ test('company briefing minutes sample renders verbatim content, images, tables a
   await mount('/company');
   assert(document.querySelector('main')?.textContent?.includes('Biên bản họp giao ban'));
   await mount('/documents/doc_company_briefing_minutes');
-  assert.equal(document.querySelector('[data-doc-mode="view"]')?.textContent?.trim(), 'Chế độ xem');
+  assert.equal(document.querySelector('[data-doc-mode="view"]'), null);
+  assert(document.querySelector('button[aria-label="Chỉnh sửa tài liệu"]'));
   const main = document.querySelector('main')!;
   assert(main.textContent?.includes('1. Chỉ đạo chung'));
   assert(main.textContent?.includes('III. TÌNH HÌNH HÀNH CHÍNH NHÂN SỰ'));
@@ -5974,4 +5980,75 @@ test('templates gallery shows "Xem trước" button on cards and opens centered 
 
   await click(dialog()!.querySelector('button[aria-label="Đóng xem trước"]'));
   assert.equal(dialog(), null);
+});
+
+test('header settings button navigates to /settings and configures company document save mode and creation display', async () => {
+  await mount('/company');
+
+  // 1. Settings icon right next to avatar navigates to /settings
+  const accountEl = document.getElementById('User_Menu_Account');
+  const settingsBtn = document.querySelector('button[aria-label="Thiết lập"]');
+  assert(accountEl && settingsBtn);
+  assert.equal(accountEl.previousElementSibling?.contains(settingsBtn), true);
+
+  await click(settingsBtn);
+  assert.equal(window.location.pathname, '/settings');
+  assert.equal(heading(), 'Thiết lập tùy chọn lưu tài liệu');
+  assert.equal(document.querySelector('[data-save-mode-option="manual"]')?.getAttribute('aria-checked'), 'true');
+  assert.equal(document.querySelector('[data-save-mode-option="auto"]')?.getAttribute('aria-checked'), 'false');
+
+  assert.equal(button('Mở Tài liệu công ty'), undefined);
+
+  // 2. Default manual mode: creating a new company doc shows manual save banner, policy badge, and Save/Cancel actions
+  await click(document.querySelector('button[aria-label="Quay lại"]'));
+  assert.equal(window.location.pathname, '/company');
+  await act(async () => {
+    window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'n', ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
+  });
+  assert.equal(document.querySelector('[data-company-save-policy]'), null);
+  assert.equal(document.querySelector('[data-doc-mode="view"]'), null);
+  assert.equal(document.querySelector('[data-company-save-banner="manual"]')?.textContent?.includes('Lưu thủ công'), true);
+  assert.equal(document.querySelector('[data-doc-mode="edit"]')?.textContent?.trim(), 'Đang chỉnh sửa');
+  assert(document.querySelector('button[aria-label="Lưu thay đổi"]'));
+
+  // 3. Click banner link "Thiết lập cách lưu" to go back to /settings, switch company save mode to Auto-save
+  await click(button('Thiết lập cách lưu', document.querySelector('[data-company-save-banner="manual"]')!));
+  assert.equal(window.location.pathname, '/settings');
+  await click(document.querySelector('[data-save-mode-option="auto"]'));
+  assert.equal(document.querySelector('[data-save-mode-option="auto"]')?.getAttribute('aria-checked'), 'true');
+  assert.equal(document.querySelector('[data-new-doc-mode="edit"]'), null);
+
+  // 4. Create a new company doc in Auto-save mode -> editable immediately, shows Đã lưu status + banner (no policy pill)
+  await click(document.querySelector('button[aria-label="Quay lại"]'));
+  await act(async () => {
+    window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'n', ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
+  });
+  assert.equal(document.querySelector('[data-company-save-policy]'), null);
+  assert.equal(document.querySelector('[data-company-save-banner="auto"]')?.textContent?.includes('Tự động lưu'), true);
+  assert.equal(document.querySelector('[data-save-status="saved"]')?.textContent?.trim(), 'Đã lưu');
+  assert.equal(document.querySelector('button[aria-label="Chỉnh sửa tài liệu"]'), null);
+
+  const createdId = decodeURIComponent(new URL(window.location.href).pathname.split('/').pop()!);
+  const titleInput = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Tiêu đề ghi chú"]')!;
+  assert.equal(titleInput.disabled, false);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(titleInput, 'Tài liệu công ty auto save');
+    titleInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  assert.equal(document.querySelector('[data-save-status="saving"]')?.textContent?.trim(), 'Đang lưu…');
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 420)); });
+  assert.equal(document.querySelector('[data-save-status="saved"]')?.textContent?.trim(), 'Đã lưu');
+  assert.equal(getStoredDocuments().find(d => d.id === createdId)?.title, 'Tài liệu công ty auto save');
+
+  // 5. Switch back to Manual mode -> creating a new company doc restores manual edit/save behavior
+  await click(document.querySelector('button[aria-label="Thiết lập"]'));
+  assert.equal(document.querySelector('[data-new-doc-mode]'), null);
+  await click(document.querySelector('[data-save-mode-option="manual"]'));
+  await click(document.querySelector('button[aria-label="Quay lại"]'));
+  await act(async () => {
+    window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'n', ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
+  });
+  assert.equal(document.querySelector('[data-doc-mode="edit"]')?.textContent?.trim(), 'Đang chỉnh sửa');
+  assert.equal(document.querySelector('[data-company-save-banner="manual"]')?.textContent?.includes('Lưu thủ công'), true);
+  assert(document.querySelector('button[aria-label="Lưu thay đổi"]'));
 });

@@ -1,6 +1,7 @@
 import { TemplateSuggestions } from '@/features/templates/components/TemplateSuggestions';
 import { SaveAsTemplateModal } from '@/features/templates/components/SaveAsTemplateModal';
 import { findNoteTemplateById, useNoteTemplates } from '@/features/templates/utils/templateStore';
+import { useSaveSettings } from '@/features/settings/utils/saveSettingsStore';
 import { formatDateTime } from '@/utils/dateTime';
 import { commandForShortcut } from '../constants/slashCommands';
 import { recordSlashCommand } from '../utils/slashHistory';
@@ -32,6 +33,7 @@ import {
   Check,
   Loader2,
   AlertCircle,
+  Info,
 } from 'lucide-react';
 import { Block, BlockProperties, BlockType, Document, EmployeeGroup, Folder, GroupAccess, ViewState } from '@/types';
 import { BlockItem } from './BlockItem';
@@ -92,6 +94,8 @@ interface BlockEditorProps {
   manualSaveRef?: React.MutableRefObject<{ save: () => boolean; discard: () => void } | null>;
   autoFocusTitle?: boolean;
   onAutoFocusTitleHandled?: () => void;
+  isNewlyCreatedDocument?: boolean;
+  onDismissNewDocumentNotice?: () => void;
   isFullscreen?: boolean;
   onFullscreenChange?: (fullscreen: boolean) => void;
   templateMode?: {
@@ -121,6 +125,8 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
   manualSaveRef,
   autoFocusTitle = false,
   onAutoFocusTitleHandled,
+  isNewlyCreatedDocument = false,
+  onDismissNewDocumentNotice,
   isFullscreen: isFullscreenProp,
   onFullscreenChange,
   templateMode,
@@ -132,11 +138,18 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
   const isFullscreen = isFullscreenProp ?? internalFullscreen;
   const [doc, setDoc] = useState<Document>(document);
   const [savedSnapshot, setSavedSnapshot] = useState<Document>(document);
+  const saveSettings = useSaveSettings();
   const isTemplateMode = !!templateMode;
-  const isManualSaveSpace = !isTemplateMode && doc.space === 'company';
+  const isManualSaveSpace = !isTemplateMode && doc.space === 'company' && saveSettings.companySaveMode === 'manual';
   const [isEditingCompanyDoc, setIsEditingCompanyDoc] = useState<boolean>(
-    () => !templateMode && document.space === 'company' && !['viewer', 'commenter'].includes(document.permission ?? 'owner') && startInEditMode,
+    () =>
+      !templateMode &&
+      document.space === 'company' &&
+      saveSettings.companySaveMode === 'manual' &&
+      !['viewer', 'commenter'].includes(document.permission ?? 'owner') &&
+      startInEditMode,
   );
+  const [dismissedNewDocBanner, setDismissedNewDocBanner] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const startInEditModeHandledRef = useRef(onStartInEditModeHandled);
@@ -193,11 +206,21 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
 
   useEffect(() => {
     if (!startInEditMode) return;
-    if (document.space === 'company' && !['viewer', 'commenter'].includes(document.permission ?? 'owner')) {
+    if (
+      document.space === 'company' &&
+      saveSettings.companySaveMode === 'manual' &&
+      !['viewer', 'commenter'].includes(document.permission ?? 'owner')
+    ) {
       setIsEditingCompanyDoc(true);
     }
     startInEditModeHandledRef.current?.();
-  }, [startInEditMode, document.id, document.space, document.permission]);
+  }, [startInEditMode, document.id, document.space, document.permission, saveSettings.companySaveMode]);
+
+  useEffect(() => {
+    if (!isManualSaveSpace && isEditingCompanyDoc) {
+      setIsEditingCompanyDoc(false);
+    }
+  }, [isManualSaveSpace, isEditingCompanyDoc]);
 
   useEffect(() => {
     setSavedSnapshot(document);
@@ -208,6 +231,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
 
   useEffect(() => {
     setExtraBottomSpace(0);
+    setDismissedNewDocBanner(false);
     if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
     const docVersions = getDocumentVersions(document);
     setVersions(docVersions);
@@ -440,7 +464,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
         persistPersonalSave(updatedDoc);
       }, 350);
     },
-    [persistPersonalSave]
+    [isManualSaveSpace, persistPersonalSave]
   );
 
   const updateDocField = (field: keyof Document, value: any) => {
@@ -1269,14 +1293,7 @@ function getTextareaSelectionCoords(
     }
 
     if (!isEditingCompanyDoc) {
-      return (
-        <span
-          data-doc-mode="view"
-          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ui-border)] bg-[var(--ui-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ui-muted)] shrink-0"
-        >
-          Chế độ xem
-        </span>
-      );
+      return null;
     }
 
     return (
@@ -1634,6 +1651,43 @@ function getTextareaSelectionCoords(
         {selectionRectangle && <div aria-hidden="true" data-block-selection-marquee
           className="pointer-events-none absolute z-30 border border-blue-500/70 bg-blue-500/10 print:hidden" style={selectionRectangle} />}
         <div className="mx-auto w-full min-w-0 space-y-4">
+          {/* Save Policy Notice when creating a Company Document */}
+          {isNewlyCreatedDocument && !dismissedNewDocBanner && !isTemplateMode && doc.space === 'company' && canEditDocument && (
+            <div
+              data-company-save-banner={saveSettings.companySaveMode}
+              className="no-print flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-subtle)]/50 px-3.5 py-2 text-xs text-[var(--ui-text-secondary)]"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Info aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--ui-muted)]" />
+                <span className="leading-relaxed">
+                  {saveSettings.companySaveMode === 'manual'
+                    ? 'Tài liệu công ty đang bật Lưu thủ công — Nội dung mới chỉ được cập nhật sau khi bấm Lưu (Ctrl+S).'
+                    : 'Tài liệu công ty đang bật Tự động lưu — Nội dung sẽ được lưu tự động khi bạn nhập.'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.({ type: 'settings' })}
+                  className="font-medium text-[#1f59b6] hover:underline cursor-pointer"
+                >
+                  Thiết lập cách lưu
+                </button>
+                <button
+                  type="button"
+                  aria-label="Ẩn thông báo cách lưu"
+                  onClick={() => {
+                    setDismissedNewDocBanner(true);
+                    onDismissNewDocumentNotice?.();
+                  }}
+                  className="rounded-md p-0.5 text-[var(--ui-muted)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-text)] cursor-pointer"
+                >
+                  <X aria-hidden="true" className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Document Title matching screenshot */}
           <div>
             <textarea

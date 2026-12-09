@@ -26,6 +26,7 @@ import {
   Users,
   Palette,
   PanelLeft,
+  Settings,
 } from 'lucide-react';
 import { CURRENT_USER } from '@/mocks/mockData';
 import { ThemeId } from '@/app/providers/theme/themes';
@@ -39,6 +40,8 @@ interface HeaderProps {
   search: React.ReactNode;
   onOpenChat: () => void;
   onOpenTour: () => void;
+  onOpenSettings?: () => void;
+  isSettingsActive?: boolean;
   onNavigateHome?: () => void;
 }
 
@@ -50,6 +53,8 @@ export const Header: React.FC<HeaderProps> = ({
   search,
   onOpenChat,
   onOpenTour,
+  onOpenSettings,
+  isSettingsActive = false,
   onNavigateHome
 }) => {
   const [activeDropdown, setActiveDropdown] = useState<'help' | 'more' | 'account' | 'launcher' | 'notification' | null>(null);
@@ -552,6 +557,30 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Thiết lập tùy chọn lưu tài liệu */}
+            <div className="apui-user-controlpanel-item apui-tooltip-trigger relative group" style={{ position: 'relative' }}>
+              <button
+                type="button"
+                aria-label="Thiết lập"
+                aria-current={isSettingsActive ? 'page' : undefined}
+                onClick={() => {
+                  setActiveDropdown(null);
+                  onOpenSettings?.();
+                }}
+                className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                  isSettingsActive
+                    ? 'bg-[var(--ui-header-hover)] text-[var(--ui-header-ink)] ring-1 ring-white/40'
+                    : 'text-[var(--ui-header-ink)] hover:bg-[var(--ui-header-hover)]'
+                }`}
+                title="Thiết lập tùy chọn lưu tài liệu"
+              >
+                <Settings className="w-4.5 h-4.5 stroke-[1.8]" />
+              </button>
+              <div className="apui-tooltip-body bottom absolute top-full left-1/2 -translate-x-1/2 mt-1.5 px-2.5 py-1 bg-gray-900/90 text-white text-[11px] rounded shadow-md whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50">
+                Thiết lập
+              </div>
             </div>
 
             {/* Tài khoản người dùng (MenuAccount) */}

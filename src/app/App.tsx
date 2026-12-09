@@ -6,6 +6,7 @@ import { OnboardingTour } from '@/features/onboarding/OnboardingTour';
 import { UnsavedChangesDialog } from '@/features/documents/components/UnsavedChangesDialog';
 import { initializeDocumentHistory } from '@/features/history/utils/historyStore';
 import { findNoteTemplateById } from '@/features/templates/utils/templateStore';
+import { getSaveSettings } from '@/features/settings/utils/saveSettingsStore';
 import {
   Document,
   Block,
@@ -110,6 +111,7 @@ export default function App() {
   const [folderToDelete, setFolderToDelete] = useState<Folder | null>(null);
   const [newFolderId, setNewFolderId] = useState<string | null>(null);
   const [newDocumentId, setNewDocumentId] = useState<string | null>(null);
+  const [recentCompanyDocId, setRecentCompanyDocId] = useState<string | null>(null);
   const [initialEditDocId, setInitialEditDocId] = useState<string | null>(null);
   const [dirtyDocumentIds, setDirtyDocumentIds] = useState<string[]>([]);
   const [pendingLeaveAction, setPendingLeaveAction] = useState<
@@ -381,7 +383,13 @@ export default function App() {
     }
     initializeDocumentHistory(newDoc);
     setDocuments(newDocs);
-    if (newDoc.space === 'company') setInitialEditDocId(newDocId);
+    if (newDoc.space === 'company') {
+      const saveSettings = getSaveSettings();
+      setRecentCompanyDocId(newDocId);
+      if (saveSettings.companySaveMode === 'manual') {
+        setInitialEditDocId(newDocId);
+      }
+    }
     rawNavigate({ type: 'document', documentId: newDocId });
     setCurrentRole('owner');
     addToast(`Đã tạo "${newDoc.title}"`);
@@ -398,7 +406,13 @@ export default function App() {
     if (!getStoredDocuments().some(doc => doc.id === imported.id)) throw new Error('Không lưu được tài liệu.');
     setDocuments(saved);
     setCurrentRole('owner');
-    if (imported.space === 'company') setInitialEditDocId(imported.id);
+    if (imported.space === 'company') {
+      const saveSettings = getSaveSettings();
+      setRecentCompanyDocId(imported.id);
+      if (saveSettings.companySaveMode === 'manual') {
+        setInitialEditDocId(imported.id);
+      }
+    }
     rawNavigate({ type: 'document', documentId: imported.id });
     setShowImportModal(false);
     addToast(`Đã nhập "${title}"`);
@@ -441,7 +455,13 @@ export default function App() {
     initializeDocumentHistory(newDoc);
     setDocuments(newDocs);
     setNewDocumentId(newDocId);
-    if (space === 'company') setInitialEditDocId(newDocId);
+    if (space === 'company') {
+      const saveSettings = getSaveSettings();
+      setRecentCompanyDocId(newDocId);
+      if (saveSettings.companySaveMode === 'manual') {
+        setInitialEditDocId(newDocId);
+      }
+    }
     rawNavigate({ type: 'document', documentId: newDocId });
     addToast('Đã tạo ghi chú mới');
   };
@@ -717,6 +737,8 @@ export default function App() {
           />}
           onOpenChat={() => setChatModalOpen(true)}
           onOpenTour={tour.open}
+          onOpenSettings={() => navigate({ type: 'settings' })}
+          isSettingsActive={viewState.type === 'settings'}
           onNavigateHome={() => navigate({ type: 'space_root', space: 'personal' })}
         />
       </div>
@@ -804,6 +826,8 @@ export default function App() {
             manualSaveRef,
             autoFocusTitle: viewState.type === 'document' && newDocumentId === viewState.documentId,
             onAutoFocusTitleHandled: () => setNewDocumentId(null),
+            isNewlyCreatedDocument: viewState.type === 'document' && recentCompanyDocId === viewState.documentId,
+            onDismissNewDocumentNotice: () => setRecentCompanyDocId(null),
             isFullscreen,
             onFullscreenChange: setIsDocumentFullscreen }}
           trash={{ onRestore: handleRestoreDocument, onPermanentDelete: handlePermanentDelete, onEmptyTrash: handleEmptyTrash }}

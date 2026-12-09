@@ -10,6 +10,7 @@ const pages: [ViewState, string][] = [
   [{ type: 'excel_templates', space: 'personal' }, '/private/excel-templates'], [{ type: 'excel_templates', space: 'company' }, '/company/excel-templates'],
   [{ type: 'private' }, '/library/private'], [{ type: 'company' }, '/library/company'],
   [{ type: 'templates' }, '/templates'], [{ type: 'template_editor', templateId: 'tpl_custom_1' }, '/templates/tpl_custom_1'],
+  [{ type: 'settings' }, '/settings'],
   [{ type: 'library' }, '/library/all'],
   [{ type: 'favorite' }, '/favorites'], [{ type: 'recent' }, '/recent'],
   [{ type: 'unclassified' }, '/unclassified'],

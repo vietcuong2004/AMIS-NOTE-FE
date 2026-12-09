@@ -293,5 +293,6 @@ export type ViewState =
   | { type: 'library' }
   | { type: 'templates' }
   | { type: 'template_editor'; templateId: string }
+  | { type: 'settings' }
   | { type: 'trash' }
   | { type: 'folder'; folderId: string };

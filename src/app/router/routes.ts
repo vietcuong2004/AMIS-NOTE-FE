@@ -3,7 +3,7 @@ import { Document, SpaceType, ViewState } from '@/types';
 const pagePaths = {
   private: '/library/private', company: '/library/company', templates: '/templates',
   recent: '/recent', favorite: '/favorites', library: '/library/all',
-  trash: '/trash', meeting_notes: '/library/recents', shared: '/library/shared',
+  trash: '/trash', meeting_notes: '/library/recents', shared: '/library/shared', settings: '/settings',
 } as const;
 
 export function pathForView(view: ViewState): string {

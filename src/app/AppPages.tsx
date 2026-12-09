@@ -19,6 +19,7 @@ import { NotFoundPage } from '@/pages/errors/NotFoundPage';
 import { MindMapTemplatesPage } from '@/pages/templates/MindMapTemplatesPage';
 import { ExcelTemplatesPage } from '@/pages/templates/ExcelTemplatesPage';
 import { SearchPage } from '@/pages/search/SearchPage';
+import { SettingsPage } from '@/pages/settings/SettingsPage';
 
 export interface AppPagesProps extends DocumentPageProps {
   view: ViewState;
@@ -58,6 +59,7 @@ export function AppPages({ view, activeSpace = 'personal', onSpaceChange, onNavi
     case 'folder': return <FolderPage key={view.folderId} {...workspace} folderId={view.folderId} onNavigate={onNavigate} />;
     case 'document': return <DocumentPage {...workspace} documentId={view.documentId} editor={editor} onGoHome={() => onNavigate({ type: 'space_root', space: 'personal' })} />;
     case 'trash': return <TrashPage {...trash} folders={workspace.folders} documents={workspace.documents} />;
+    case 'settings': return <SettingsPage onBack={() => onNavigate({ type: 'space_root', space: activeSpace })} onToast={editor.onToast} />;
     case 'not_found': return <NotFoundPage onGoHome={() => onNavigate({ type: 'space_root', space: 'personal' })} />;
   }
 }
