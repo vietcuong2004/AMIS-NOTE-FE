@@ -111,11 +111,11 @@ test('folder, favorites, unclassified, meetings and trash URLs select the correc
 
 test('template URLs render note, mind map and Excel cards with direct-use actions', () => {
   const html = render('/templates');
-  assert.equal((html.match(/<article/g) || []).length, 14);
-  assert.equal((html.match(/aria-label="Sử dụng mẫu /g) || []).length, 14);
-  assert.equal((html.match(/class="template-gallery-preview /g) || []).length, 14);
-  assert.equal((html.match(/class="mind-map-preview"/g) || []).length, 3);
-  assert.equal((html.match(/spreadsheet-grid--compact/g) || []).length, 6);
+  assert.equal((html.match(/<article/g) || []).length, 5);
+  assert.equal((html.match(/aria-label="Sử dụng mẫu /g) || []).length, 5);
+  assert.equal((html.match(/class="template-gallery-preview /g) || []).length, 5);
+  assert.equal((html.match(/class="mind-map-preview"/g) || []).length, 1);
+  assert.equal((html.match(/spreadsheet-grid--compact/g) || []).length, 1);
 });
 
 test('document links open the specified editor; missing entities render a recovery page', () => {

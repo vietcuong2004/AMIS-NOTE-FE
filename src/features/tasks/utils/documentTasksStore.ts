@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { memoryStorage } from '@/services/storage/memoryStorage';
 import { CURRENT_USER } from '@/mocks/mockData';
+import type { Block } from '@/types';
+import type { CommentRange } from '@/features/comments/types/comments';
+import { mapCommentAnchor } from '@/features/comments/utils/commentAnchors';
 
 export type DocumentTaskStatus = 'todo' | 'in_progress' | 'done';
 
@@ -49,6 +52,7 @@ export interface DocumentTask {
   priority?: 'normal' | 'high';
   sourceBlockId?: string;
   sourceText?: string;
+  sourceAnchor?: CommentRange[];
   subtasks: DocumentTaskSubtask[];
   checklist: DocumentTaskChecklistItem[];
   tags: string[];
@@ -137,6 +141,31 @@ export const deleteDocumentTask = (documentId: string, taskId: string): void => 
   const list = Array.isArray(map[documentId]) ? map[documentId] : [];
   map[documentId] = list.filter((item) => item.id !== taskId);
   writeAllTasksMap(map);
+};
+
+export const remapDocumentTaskAnchors = (
+  documentId: string,
+  before: Block[],
+  after: Block[],
+): void => {
+  if (before === after) return;
+  const map = readAllTasksMap();
+  const list = Array.isArray(map[documentId]) ? map[documentId] : [];
+  if (!list.some((task) => task.sourceAnchor?.length)) return;
+  let changed = false;
+  const nextList = list.map((task) => {
+    if (!task.sourceAnchor?.length) return task;
+    const mapped = mapCommentAnchor(task.sourceAnchor, before, after);
+    if (mapped.some((range, index) => range !== task.sourceAnchor?.[index])) {
+      changed = true;
+      return { ...task, sourceAnchor: mapped };
+    }
+    return task;
+  });
+  if (changed) {
+    map[documentId] = nextList;
+    writeAllTasksMap(map);
+  }
 };
 
 export const useDocumentTasks = (documentId: string): DocumentTask[] => {

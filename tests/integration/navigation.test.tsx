@@ -480,10 +480,11 @@ test('slash previews follow hover and arrow selection without inserting content'
   assert(document.querySelector('[aria-label="Chèn tiện ích nhanh"]'));
 });
 
-test('new document template pills insert all five templates and disappear after writing', async () => {
+test('new document template pills insert all three note templates and disappear after writing', async () => {
   const { TEMPLATES } = await import('@/mocks/mockData');
   const { saveStoredDocuments } = await import('@/services/storage/storage');
   const base = getStoredDocuments().find(doc => !doc.isTrash)!;
+  assert.equal(TEMPLATES.length, 3);
   for (const template of TEMPLATES) {
     saveStoredDocuments([{ ...base, id: 'pill-template', title: 'Ghi chú mới', blocks: [
       { id: 'template-input', type: 'paragraph', content: '' },
@@ -491,7 +492,7 @@ test('new document template pills insert all five templates and disappear after 
     await mount('/documents/pill-template');
     const pills = document.querySelector('[aria-label="Mẫu tài liệu"]')!;
     assert(pills.textContent?.includes('Tạo nhanh bằng các mẫu'));
-    assert.equal(pills.querySelectorAll('button[aria-label^="Ẩn mẫu"]').length, 5);
+    assert.equal(pills.querySelectorAll('button[aria-label^="Ẩn mẫu"]').length, 3);
     const pill = button(template.title, pills)!;
     await act(async () => pill.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true })));
     const preview = document.querySelector(`[data-template-preview="${template.id}"]`)!;
@@ -532,7 +533,7 @@ test('new document template pills insert all five templates and disappear after 
   assert(document.querySelector('[aria-label="Mẫu tài liệu"]'));
   await click(document.querySelector('button[aria-label="Ẩn mẫu Ghi chú cá nhân"]'));
   const remainingPills = document.querySelector('[aria-label="Mẫu tài liệu"]')!;
-  assert.equal(remainingPills.querySelectorAll('button[aria-label^="Ẩn mẫu"]').length, 4);
+  assert.equal(remainingPills.querySelectorAll('button[aria-label^="Ẩn mẫu"]').length, 2);
   assert(!button('Ghi chú cá nhân', remainingPills));
   assert.equal(document.querySelectorAll('[data-block-id="typed-input"]').length, 1);
   const input = document.querySelector<HTMLTextAreaElement>('[data-block-id="typed-input"] textarea')!;
@@ -2941,7 +2942,7 @@ test('mind map, Excel, and library templates use the same card design and legacy
   for (const card of cards) {
     assert.deepEqual(signature(card), signature(cards[0]));
   }
-  for (const title of ['Cuộc họp tổng quan', 'Kế hoạch công việc (Excel)']) {
+  for (const title of ['Sơ đồ khối', 'Kế hoạch dự án (Excel)']) {
     const previewButton = document.querySelector(`button[aria-label="Xem trước ${title}"]`)!;
     const card = previewButton.closest('article')!;
     await click(previewButton);
@@ -3013,13 +3014,46 @@ test('Excel quick action creates an empty workbook directly in the editor and li
   await mount('/templates');
   const topic = document.querySelector<HTMLSelectElement>('select[aria-label="Chủ đề mẫu"]')!;
   await act(async () => { topic.value = 'Excel'; topic.dispatchEvent(new window.Event('change', { bubbles: true })); });
-  assert.equal(document.querySelectorAll('main article').length, 6);
-  await click(document.querySelector('[aria-label="Sử dụng mẫu Theo dõi chi phí (Excel)"]'));
+  assert.equal(document.querySelectorAll('main article').length, 1);
+  await click(document.querySelector('[aria-label="Sử dụng mẫu Kế hoạch dự án (Excel)"]'));
   assert(document.querySelector('[aria-label="Trình chỉnh sửa bảng tính Excel"]'));
-  assert.equal(document.querySelector<HTMLInputElement>('[aria-label="Ô D2"]')?.value, '1500000');
-  await mount('/templates');
-  await act(async () => { topic.value = 'Excel'; topic.dispatchEvent(new window.Event('change', { bubbles: true })); });
-  await click(document.querySelector('[aria-label="Sử dụng mẫu Kế hoạch công việc (Excel)"]'));
+  assert.equal(document.querySelector<HTMLSelectElement>('[aria-label="Ô F2"]')?.value, 'Hoàn thành');
+
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
+  const baseDoc = getStoredDocuments().find(doc => !doc.isTrash)!;
+  const statuses = ['Chưa bắt đầu', 'Đang thực hiện', 'Hoàn thành'];
+  saveStoredDocuments([
+    ...getStoredDocuments(),
+    {
+      ...baseDoc,
+      id: 'excel-work-plan-test',
+      title: 'Kế hoạch công việc.xlsx',
+      space: 'personal',
+      folderId: null,
+      type: 'plan',
+      blocks: [{
+        id: 'excel-work-plan-block',
+        type: 'spreadsheet',
+        content: '',
+        properties: {
+          spreadsheetName: 'Kế hoạch',
+          spreadsheet: {
+            headers: ['STT', 'Nội dung công việc', 'Người thực hiện', 'Thời hạn', 'Trạng thái', 'Ghi chú'],
+            rows: [
+              ['1', 'Chuẩn bị tài liệu', 'Nguyễn Văn A', '26/11/2026', 'Hoàn thành', ''],
+              ['2', 'Tổ chức cuộc họp', 'Trần Thị B', '27/11/2026', 'Đang thực hiện', ''],
+              ['3', 'Tổng hợp và báo cáo', 'Lê Văn C', '28/11/2026', 'Chưa bắt đầu', ''],
+              ...Array.from({ length: 5 }, () => ['', '', '', '', '', '']),
+            ],
+            columnOptions: { 4: statuses },
+            numericColumns: [0],
+          },
+          spreadsheetTabs: [],
+        },
+      }],
+    },
+  ]);
+  await mount('/documents/excel-work-plan-test');
   assert(document.querySelector('[aria-label="Trình chỉnh sửa bảng tính Excel"]'));
   assert.equal(document.querySelector<HTMLSelectElement>('[aria-label="Ô E2"]')?.value, 'Hoàn thành');
 
@@ -3078,10 +3112,54 @@ test('Excel quick action creates an empty workbook directly in the editor and li
 });
 
 test('Excel workspace calculates formulas and saves formatting and additional sheets', async () => {
-  await mount('/templates');
-  const topic = document.querySelector<HTMLSelectElement>('select[aria-label="Chủ đề mẫu"]')!;
-  await act(async () => { topic.value = 'Excel'; topic.dispatchEvent(new window.Event('change', { bubbles: true })); });
-  await click(document.querySelector('[aria-label="Sử dụng mẫu Kế hoạch công việc (Excel)"]'));
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
+  const baseDoc = getStoredDocuments().find(doc => !doc.isTrash)!;
+  const statuses = ['Chưa bắt đầu', 'Đang thực hiện', 'Hoàn thành'];
+  saveStoredDocuments([
+    ...getStoredDocuments(),
+    {
+      ...baseDoc,
+      id: 'excel-formula-test',
+      title: 'Kế hoạch công việc.xlsx',
+      space: 'personal',
+      folderId: null,
+      type: 'plan',
+      blocks: [{
+        id: 'excel-formula-block',
+        type: 'spreadsheet',
+        content: '',
+        properties: {
+          spreadsheetName: 'Kế hoạch',
+          spreadsheet: {
+            headers: ['STT', 'Nội dung công việc', 'Người thực hiện', 'Thời hạn', 'Trạng thái', 'Ghi chú'],
+            rows: [
+              ['1', 'Chuẩn bị tài liệu', 'Nguyễn Văn A', '26/11/2026', 'Hoàn thành', ''],
+              ['2', 'Tổ chức cuộc họp', 'Trần Thị B', '27/11/2026', 'Đang thực hiện', ''],
+              ['3', 'Tổng hợp và báo cáo', 'Lê Văn C', '28/11/2026', 'Chưa bắt đầu', ''],
+              ...Array.from({ length: 5 }, () => ['', '', '', '', '', '']),
+            ],
+            columnOptions: { 4: statuses },
+            numericColumns: [0],
+          },
+          spreadsheetTabs: [{
+            id: 'progress',
+            name: 'Theo dõi tiến độ',
+            sheet: {
+              headers: ['Đầu việc', 'Người phụ trách', 'Tiến độ (%)', 'Hạn hoàn thành', 'Trạng thái', 'Vướng mắc'],
+              rows: [
+                ['Thu thập yêu cầu', 'Minh Anh', '100', '', 'Hoàn thành', ''],
+                ['Chuẩn bị bản nháp', 'Hoàng Nam', '60', '', 'Đang thực hiện', ''],
+                ['Duyệt kết quả', '', '0', '', 'Chưa bắt đầu', ''],
+              ],
+              columnOptions: { 4: statuses },
+              numericColumns: [2],
+            },
+          }],
+        },
+      }],
+    },
+  ]);
+  await mount('/documents/excel-formula-test');
   const path = window.location.pathname;
   const workspace = () => document.querySelector('[aria-label="Trình chỉnh sửa bảng tính Excel"]')!;
   const input = (label: string) => workspace().querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
@@ -3383,8 +3461,8 @@ test('mind map opens on a dedicated canvas and dragging directly from node text 
     topic.value = 'Sơ đồ tư duy';
     topic.dispatchEvent(new window.Event('change', { bubbles: true }));
   });
-  assert.equal(document.querySelectorAll('main article').length, 3);
-  await click(document.querySelector('button[aria-label="Sử dụng mẫu Cuộc họp tổng quan"]'));
+  assert.equal(document.querySelectorAll('main article').length, 1);
+  await click(document.querySelector('button[aria-label="Sử dụng mẫu Sơ đồ khối"]'));
   const path = window.location.pathname;
   const nodeSelector = '[data-mind-map-node="topics"]';
   const node = document.querySelector<HTMLElement>(nodeSelector)!;
@@ -3441,7 +3519,7 @@ test('mind map connections draw a single Bézier curve tangent to both node edge
   } as unknown as typeof originalContext;
   try {
     await mount('/templates');
-    await click(document.querySelector('button[aria-label="Sử dụng mẫu Cuộc họp tổng quan"]'));
+    await click(document.querySelector('button[aria-label="Sử dụng mẫu Sơ đồ khối"]'));
     const curve = curves.get('topics')!;
     assert(curve);
     const [firstX, firstY, secondX, secondY, endX, endY] = curve.points;
@@ -3492,7 +3570,7 @@ test('mind map inspector updates one selected node, previews every edit and rest
 
   try {
     await mount('/templates');
-    await click(document.querySelector('button[aria-label="Sử dụng mẫu Cuộc họp tổng quan"]'));
+    await click(document.querySelector('button[aria-label="Sử dụng mẫu Sơ đồ khối"]'));
     const path = window.location.pathname;
     const docId = decodeURIComponent(path.split('/').pop()!);
     assert.match(inspector().textContent!, /Chọn một node trên sơ đồ/);
@@ -3587,9 +3665,58 @@ test('mind map inspector updates one selected node, previews every edit and rest
 });
 
 test('mind map nodes can be resized and deleted while retaining child branches', async () => {
-  await mount('/company');
-  await click(button('Mẫu ghi chú', document.querySelector('aside')!));
-  await click(document.querySelector('button[aria-label="Sử dụng mẫu Theo phòng ban"]'));
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
+  const baseDoc = getStoredDocuments().find(doc => !doc.isTrash)!;
+  saveStoredDocuments([
+    ...getStoredDocuments(),
+    {
+      ...baseDoc,
+      id: 'mind-map-departments-test',
+      title: 'Theo phòng ban',
+      space: 'company',
+      folderId: null,
+      type: 'meeting',
+      blocks: [{
+        id: 'mind-map-departments-block',
+        type: 'mind_map',
+        content: 'Chủ đề',
+        properties: {
+          mindMap: {
+            id: 'departments',
+            label: 'Chủ đề',
+            children: [
+              {
+                id: 'sales',
+                label: 'Phòng Kinh doanh',
+                children: [
+                  { id: 'sales-decision', label: 'Quyết định', children: [] },
+                  { id: 'sales-task', label: 'Việc cần làm', children: [] },
+                ],
+              },
+              {
+                id: 'operations',
+                label: 'Phòng Sản xuất',
+                children: [
+                  { id: 'operations-decision', label: 'Quyết định', children: [] },
+                  { id: 'operations-task', label: 'Việc cần làm', children: [] },
+                ],
+              },
+              {
+                id: 'hr',
+                label: 'Phòng Nhân sự',
+                children: [
+                  { id: 'hr-decision', label: 'Quyết định', children: [] },
+                  { id: 'hr-task', label: 'Việc cần làm', children: [] },
+                ],
+              },
+            ],
+          },
+        },
+      }],
+    },
+  ]);
+  await mount('/documents/mind-map-departments-test');
+  await click(document.querySelector('button[aria-label="Chỉnh sửa tài liệu"]'));
   const path = window.location.pathname;
   const node = (id: string) => document.querySelector<HTMLElement>(`[data-mind-map-node="${id}"]`)!;
   const decision = node('sales-decision');
@@ -6175,10 +6302,21 @@ test('document editor renders Nội dung / Công việc / Tài liệu đính kè
   await click(firstDateBtn);
   await click(button('Lưu', calPopover));
 
-  // Save task
+  // Save task -> linked source text must render dashed blue underline + task checkbox icon, clickable to reopen task
   await click(button('Lưu', modal()));
   assert.equal(document.querySelector('[data-task-modal]'), null);
   assert.equal(document.querySelector('[data-doc-tasks-count]')?.textContent?.trim(), '1');
+  const taskMark = firstBlock.querySelector<HTMLElement>('[data-task-highlight]')!;
+  assert(taskMark, 'Linked text must render task highlight mark');
+  assert(taskMark.className.includes('border-dashed'));
+  assert(taskMark.className.includes('border-[#2563eb]'));
+  const taskBadge = firstBlock.querySelector<HTMLButtonElement>('button[data-task-badge]')!;
+  assert(taskBadge, 'Linked text must render inline task checkbox icon');
+  await click(taskBadge);
+  assert.equal(modal().getAttribute('aria-label'), 'Chi tiết công việc');
+  assert.equal(modal().querySelector<HTMLInputElement>('input[aria-label="Tên công việc"]')?.value, 'Thiết kế tính năng đính kèm tài liệu');
+  await click(modal().querySelector('button[aria-label="Đóng"]'));
+  assert.equal(document.querySelector('[data-task-modal]'), null);
 
   // 4. Switch to "Công việc" tab -> renders full-width Công việc liên quan table with all expected columns and saved task
   await click(tasksTab());
@@ -6211,6 +6349,57 @@ test('document editor renders Nội dung / Công việc / Tài liệu đính kè
   assert(previewDialog.querySelector('img'));
   await click(previewDialog.querySelector('button[aria-label="Đóng xem trước tài liệu đính kèm"]'));
   assert.equal(document.querySelector('[data-attachment-preview-dialog]'), null);
+});
+
+test('task highlight tracks selection range across edits and switches underline to green when completed', async () => {
+  const { saveStoredDocuments } = await import('@/services/storage/storage');
+  const base = getStoredDocuments().find(doc => !doc.isTrash)!;
+  const fullText = 'Chịu trách nhiệm thực hiện: EM Dự án web';
+  const targetSlice = 'EM Dự án web';
+  saveStoredDocuments([{
+    ...base,
+    id: 'task-anchor-doc',
+    space: 'personal',
+    folderId: null,
+    blocks: [{ id: 'task-anchor-block', type: 'paragraph', content: fullText }],
+  }]);
+
+  await mount('/documents/task-anchor-doc');
+  const textarea = () => document.querySelector<HTMLTextAreaElement>('[data-block-id="task-anchor-block"] textarea')!;
+  const start = fullText.indexOf(targetSlice);
+  const end = start + targetSlice.length;
+  await act(async () => {
+    textarea().focus();
+    textarea().setSelectionRange(start, end);
+    textarea().dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 160, clientY: 160 }));
+  });
+
+  const editDialog = document.querySelector('[role="dialog"][aria-label="Định dạng văn bản"]')!;
+  await click(Array.from(editDialog.querySelectorAll('button')).find(btn => btn.textContent?.includes('Tạo công việc')));
+  const modal = () => document.querySelector<HTMLElement>('[role="dialog"][data-task-modal]')!;
+  assert.equal(modal().querySelector<HTMLInputElement>('input[aria-label="Tên công việc"]')?.value, targetSlice);
+  await click(button('Lưu', modal()));
+
+  const blockEl = () => document.querySelector<HTMLElement>('[data-block-id="task-anchor-block"]')!;
+  const mark = () => blockEl().querySelector<HTMLElement>('[data-task-highlight]')!;
+  assert.equal(mark().textContent, targetSlice);
+  assert(mark().className.includes('border-dashed'));
+  assert(mark().className.includes('border-[#2563eb]'));
+  assert(blockEl().querySelector('button[data-task-badge]'));
+
+  // Insert prefix before anchored text -> highlight remains on exact target slice
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea(), `Ghi chú: ${fullText}`);
+    textarea().dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  assert.equal(mark().textContent, targetSlice);
+
+  // Click badge to reopen modal and toggle status to "Hoàn thành" -> switches to green dashed underline & green badge
+  await click(blockEl().querySelector('button[data-task-badge]'));
+  await click(modal().querySelector('button[aria-label="Trạng thái nhanh"]'));
+  await click(button('Lưu', modal()));
+  assert(mark().className.includes('border-[#16a34a]'));
+  assert(blockEl().querySelector('button[data-task-badge]')?.className.includes('border-[#16a34a]'));
 });
 
 test('sidebar renders GẦN ĐÂY and TÀI LIỆU ĐƯỢC CHIA SẺ tabs opening filterable recent and shared pages', async () => {

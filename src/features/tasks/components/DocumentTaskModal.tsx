@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { CURRENT_USER, TEAM_MEMBERS } from '@/mocks/mockData';
 import { saveAttachment } from '@/services/storage/attachments';
+import type { CommentRange } from '@/features/comments/types/comments';
 import {
   DocumentTask,
   DocumentTaskAssignee,
@@ -100,6 +101,7 @@ export interface DocumentTaskDraft {
   title?: string;
   sourceBlockId?: string;
   sourceText?: string;
+  sourceAnchor?: CommentRange[];
 }
 
 interface DocumentTaskModalProps {
@@ -124,6 +126,7 @@ interface DocumentTaskModalProps {
     priority: 'normal' | 'high';
     sourceBlockId?: string;
     sourceText?: string;
+    sourceAnchor?: CommentRange[];
     subtasks: DocumentTaskSubtask[];
     checklist: DocumentTaskChecklistItem[];
     tags: string[];
@@ -159,6 +162,7 @@ export const DocumentTaskModal: React.FC<DocumentTaskModalProps> = ({
   const [priority, setPriority] = useState<'normal' | 'high'>('normal');
   const [sourceBlockId, setSourceBlockId] = useState<string | undefined>(undefined);
   const [sourceText, setSourceText] = useState<string | undefined>(undefined);
+  const [sourceAnchor, setSourceAnchor] = useState<CommentRange[] | undefined>(undefined);
   const [subtasks, setSubtasks] = useState<DocumentTaskSubtask[]>([]);
   const [checklist, setChecklist] = useState<DocumentTaskChecklistItem[]>([]);
   const [tags, setTags] = useState<string[]>([]);
@@ -205,6 +209,7 @@ export const DocumentTaskModal: React.FC<DocumentTaskModalProps> = ({
       setPriority(editingTask.priority ?? 'normal');
       setSourceBlockId(editingTask.sourceBlockId);
       setSourceText(editingTask.sourceText);
+      setSourceAnchor(editingTask.sourceAnchor);
       setSubtasks(editingTask.subtasks);
       setChecklist(editingTask.checklist);
       setTags(editingTask.tags);
@@ -226,6 +231,7 @@ export const DocumentTaskModal: React.FC<DocumentTaskModalProps> = ({
       setPriority('normal');
       setSourceBlockId(initialDraft?.sourceBlockId);
       setSourceText(initialDraft?.sourceText?.trim() || seedTitle || undefined);
+      setSourceAnchor(initialDraft?.sourceAnchor);
       setSubtasks([]);
       setChecklist([]);
       setTags([]);
@@ -383,6 +389,7 @@ export const DocumentTaskModal: React.FC<DocumentTaskModalProps> = ({
       priority,
       sourceBlockId,
       sourceText: sourceText || trimmed,
+      sourceAnchor,
       subtasks,
       checklist,
       tags,

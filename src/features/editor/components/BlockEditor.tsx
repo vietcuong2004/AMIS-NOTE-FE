@@ -6,10 +6,12 @@ import {
   createDocumentTask,
   deleteDocumentTask,
   DocumentTask,
+  remapDocumentTaskAnchors,
   updateDocumentTask,
   useDocumentTasks,
 } from '@/features/tasks/utils/documentTasksStore';
 import { DocumentTaskDraft, DocumentTaskModal } from '@/features/tasks/components/DocumentTaskModal';
+import { TaskHighlights, type TaskHighlight } from '@/features/tasks/components/taskHighlights';
 import { DocumentTasksTab } from '@/features/tasks/components/DocumentTasksTab';
 import {
   DocumentAttachmentsTab,
@@ -1134,6 +1136,72 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
     ? [...dirtyDocumentIds, doc.id]
     : dirtyDocumentIds;
   const docTasks = useDocumentTasks(doc.id);
+  const prevTaskBlocksRef = useRef<{ docId: string; blocks: Block[] }>({ docId: doc.id, blocks: doc.blocks });
+  useLayoutEffect(() => {
+    if (prevTaskBlocksRef.current.docId !== doc.id) {
+      prevTaskBlocksRef.current = { docId: doc.id, blocks: doc.blocks };
+      return;
+    }
+    if (prevTaskBlocksRef.current.blocks !== doc.blocks) {
+      remapDocumentTaskAnchors(doc.id, prevTaskBlocksRef.current.blocks, doc.blocks);
+      prevTaskBlocksRef.current = { docId: doc.id, blocks: doc.blocks };
+    }
+  }, [doc.id, doc.blocks]);
+
+  const taskHighlights = React.useMemo(() => {
+    const byBlock = new Map<string, TaskHighlight[]>();
+    const statusLabel: Record<DocumentTask['status'], string> = {
+      todo: 'Chưa thực hiện',
+      in_progress: 'Đang thực hiện',
+      done: 'Hoàn thành',
+    };
+    const pushRange = (task: DocumentTask, range: CommentRange) => {
+      const block = doc.blocks.find((item) => item.id === range.blockId);
+      if (!block || commentRangeText(block, range) === undefined) return;
+      const list = byBlock.get(range.blockId) ?? [];
+      list.push({
+        ...range,
+        taskId: task.id,
+        title: task.title,
+        tooltip: [task.title, statusLabel[task.status], task.assignee?.name].filter(Boolean).join(' · '),
+        status: task.status,
+        active: taskModalState.isOpen && taskModalState.editingTask?.id === task.id,
+      });
+      byBlock.set(range.blockId, list);
+    };
+    for (const task of docTasks) {
+      if (task.sourceAnchor?.length) {
+        for (const range of task.sourceAnchor) {
+          if (!range.detached) pushRange(task, range);
+        }
+        continue;
+      }
+      if (task.sourceBlockId && task.sourceText) {
+        const block = doc.blocks.find((item) => item.id === task.sourceBlockId);
+        if (!block) continue;
+        for (const field of commentBlockFields(block)) {
+          const idx = field.text.indexOf(task.sourceText);
+          if (idx >= 0) {
+            pushRange(task, {
+              blockId: block.id,
+              itemId: field.itemId,
+              start: idx,
+              end: idx + task.sourceText.length,
+            });
+            break;
+          }
+        }
+      }
+    }
+    return byBlock;
+  }, [doc.blocks, docTasks, taskModalState.isOpen, taskModalState.editingTask?.id]);
+
+  const activateTaskHighlight = (ids: string[]) => {
+    const activeId = taskModalState.editingTask?.id ?? '';
+    const nextId = ids[(ids.indexOf(activeId) + 1) % ids.length];
+    const target = docTasks.find((item) => item.id === nextId) ?? docTasks.find((item) => ids.includes(item.id));
+    if (target) setTaskModalState({ isOpen: true, editingTask: target });
+  };
   const docAttachments = React.useMemo(
     () => extractDocumentAttachments(doc.blocks, docTasks),
     [doc.blocks, docTasks],
@@ -1834,6 +1902,8 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
               <React.Fragment key={block.id}>
               <CommentHighlights.Provider value={{ ranges: commentHighlights.get(block.id) ?? [],
                 allowReadOnlySelection: canComment || commentHighlights.has(block.id), onActivate: activateCommentHighlight }}>
+              <TaskHighlights.Provider value={{ ranges: taskHighlights.get(block.id) ?? [],
+                allowReadOnlySelection: taskHighlights.has(block.id), onActivate: activateTaskHighlight }}>
               <BlockItem
                 key={block.id}
                 block={block}
@@ -1866,6 +1936,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
                   setDragOverBlockIndex(null);
                 }}
               />
+              </TaskHighlights.Provider>
               </CommentHighlights.Provider>
               {!isReadOnly && ['bullet', 'numbered', 'checklist'].includes(block.type) && doc.blocks[idx + 1]?.type !== 'paragraph' &&
                 <EmptyBlockRow listId={block.id} compact={idx < doc.blocks.length - 1} onCreate={openMenu => handleExitList(idx, openMenu)} />}
@@ -2012,9 +2083,19 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
           onToast('Đã xóa công việc', 'info');
         }}
         onJumpToSource={(blockId) => {
+          const targetTaskId = taskModalState.editingTask?.id;
           setTaskModalState({ isOpen: false });
           setActiveSectionTab('content');
           if (blockId) setFocusedBlockId(blockId);
+          window.requestAnimationFrame(() => {
+            const block = Array.from(blocksContainerRef.current?.querySelectorAll<HTMLElement>('[data-block-id]') ?? [])
+              .find((el) => el.dataset.blockId === blockId);
+            const mark = targetTaskId
+              ? Array.from(block?.querySelectorAll<HTMLElement>('[data-task-highlight]') ?? [])
+                  .find((el) => (JSON.parse(el.dataset.taskHighlight ?? '[]') as string[]).includes(targetTaskId))
+              : undefined;
+            (mark ?? block)?.scrollIntoView?.({ block: 'center' });
+          });
         }}
       />
 
@@ -2052,6 +2133,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
                     title: text.trim(),
                     sourceText: text.trim(),
                     sourceBlockId: editTextDialog.blockId ?? undefined,
+                    sourceAnchor: editTextDialog.commentAnchor,
                   },
                 });
               }
