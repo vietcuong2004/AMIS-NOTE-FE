@@ -1,7 +1,7 @@
 import { formatDateTime } from '@/utils/dateTime';
 import { SpaceCreateMenu } from '@/features/workspace/components/SpaceCreateMenu';
 import { FolderActions } from '@/features/folders/components/FolderActions';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Folder as FolderIcon, FolderOpen, Plus, Home, Star, ChevronRight, ChevronDown, LayoutGrid, List, FolderTree, MoreHorizontal, FileText } from 'lucide-react';
 import { DocumentPageProps } from '@/features/library/types/pageTypes';
 import { NotFoundPage } from '@/pages/errors/NotFoundPage';
@@ -23,6 +23,7 @@ export function FolderPage({ folderId, rootSpace, favoritesOnly = false, documen
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [documentMenu, setDocumentMenu] = useState<{ id: string; top: number; left: number } | null>(null);
+  const documentMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [renameId, setRenameId] = useState<string | null>(null);
   const [shareId, setShareId] = useState<string | null>(null);
   const folder: Folder | undefined = rootSpace ? { id: '__space_root', name: favoritesOnly ? 'Yêu thích' : rootSpace === 'personal' ? 'Ghi chép của tôi' : 'Tài liệu công ty', space: rootSpace, parentId: null, createdAt: '', updatedAt: '' } : folders.find(item => item.id === folderId);
@@ -49,6 +50,30 @@ export function FolderPage({ folderId, rootSpace, favoritesOnly = false, documen
   const menuDocument = documents.find(doc => doc.id === documentMenu?.id && !doc.isTrash);
   const shareDocument = documents.find(doc => doc.id === shareId && !doc.isTrash);
   const date = formatDateTime;
+  const openDocMenuButton = (doc: Document) => (
+    <button
+      type="button"
+      aria-label={`Tùy chọn tài liệu ${doc.title}`}
+      onClick={event => {
+        event.stopPropagation();
+        if (documentMenu?.id === doc.id) {
+          documentMenuTriggerRef.current = null;
+          setDocumentMenu(null);
+          return;
+        }
+        documentMenuTriggerRef.current = event.currentTarget;
+        const rect = event.currentTarget.getBoundingClientRect();
+        setDocumentMenu({
+          id: doc.id,
+          top: Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 260)),
+          left: Math.max(8, Math.min(rect.right - 256, window.innerWidth - 264)),
+        });
+      }}
+      className="rounded-lg p-1.5 align-middle text-[var(--ui-tertiary)] hover:bg-[var(--ui-hover)] cursor-pointer"
+    >
+      <MoreHorizontal className="h-4 w-4" />
+    </button>
+  );
 
   const drop = (event: React.DragEvent, parentId: string | null) => {
     event.preventDefault(); event.stopPropagation(); setDragOver(null);
@@ -98,10 +123,7 @@ export function FolderPage({ folderId, rootSpace, favoritesOnly = false, documen
     </td>
     <td className="hidden whitespace-nowrap text-right tabular-nums text-[var(--ui-tertiary)] @lg:table-cell">{date(doc.updatedAt)}</td>
     <td className="py-2 pr-3 text-right">
-      <button type="button" aria-label={`Tùy chọn tài liệu ${doc.title}`} onClick={event => {
-        const rect = event.currentTarget.getBoundingClientRect();
-        setDocumentMenu({ id: doc.id, top: Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 260)), left: Math.max(8, Math.min(rect.right - 256, window.innerWidth - 264)) });
-      }} className="rounded-lg p-1.5 align-middle text-[var(--ui-tertiary)] hover:bg-[var(--ui-hover)]"><MoreHorizontal className="h-4 w-4" /></button>
+      {openDocMenuButton(doc)}
     </td>
   </tr>;
   const tree = (parentId: string, depth = 0, seen = new Set<string>()): React.ReactNode => <>
@@ -162,19 +184,52 @@ export function FolderPage({ folderId, rootSpace, favoritesOnly = false, documen
         </div>
       </header>
       <section aria-label="Nội dung thư mục" data-folder-mode={mode} {...dropProps(folder.id)} className="@container min-h-36">
-        {mode !== 'structure' &&
+        {mode !== 'structure' && (children.length > 0 || notes.length > 0) &&
           <div className={mode === 'grid' ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'space-y-2'}>
             {children.map(item => <article key={item.id} data-folder-entry={item.id} {...dragFolder(item)} {...dropProps(item.id)}
-              className={`group relative rounded-xl border border-[var(--ui-border)] ${dragOver === item.id ? 'bg-[var(--ui-selected)] ring-2 ring-[var(--ui-primary)]' : 'hover:bg-[var(--ui-hover)]'} ${mode === 'grid' ? 'p-5' : 'flex items-center gap-3 p-3'}`}>
+              className={`group relative rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] ${dragOver === item.id ? 'bg-[var(--ui-selected)] ring-2 ring-[var(--ui-primary)]' : 'hover:bg-[var(--ui-hover)]'} ${mode === 'grid' ? 'p-5' : 'flex items-center gap-3 p-3'}`}>
               <button type="button" onClick={() => onNavigate({ type: 'folder', folderId: item.id })} className={`flex min-w-0 flex-1 text-left ${mode === 'grid' ? 'w-full flex-col items-start gap-3' : 'items-center gap-3'}`}>
-                <FolderIcon className={`${mode === 'grid' ? 'h-14 w-14' : 'h-8 w-8'} shrink-0 text-[var(--ui-text)]`} strokeWidth={1.2} />
+                <FolderIcon className={`${mode === 'grid' ? 'h-12 w-12' : 'h-7 w-7'} shrink-0 text-[var(--ui-text)]`} strokeWidth={1.3} />
                 <span className="min-w-0"><span className="block truncate text-sm font-semibold">{item.name}</span><span className="mt-1 block text-xs text-[var(--ui-muted)]">{folderDocumentCount(item.id)} mục · Cập nhật {date(item.updatedAt)}</span></span>
               </button>
               <div className={mode === 'grid' ? 'absolute right-2 top-2' : ''}>{folderMenu(item)}</div>
             </article>)}
+            {notes.map(doc => mode === 'grid' ? (
+              <article key={doc.id} data-folder-document={doc.id}
+                draggable onDragStart={event => { event.stopPropagation(); setDragDocument(event, doc.id); }} onDragEnd={clearActiveDrag}
+                className="group relative rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-5 hover:bg-[var(--ui-hover)] transition-colors">
+                <button type="button" onClick={() => actions.onOpenDocument(doc.id)} className="flex w-full min-w-0 flex-col items-start gap-3 text-left cursor-pointer">
+                  <FileText aria-hidden="true" className="h-12 w-12 shrink-0 text-[var(--ui-text)]" strokeWidth={1.3} />
+                  <div className="w-full min-w-0">
+                    <span className="block truncate text-sm font-semibold">{doc.title || 'Không có tiêu đề'}</span>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--ui-muted)]">
+                      <DocumentRolePill role={doc.permission ?? 'owner'} />
+                      <span className="tabular-nums">· {date(doc.updatedAt)}</span>
+                    </div>
+                  </div>
+                </button>
+                <div className="absolute right-2 top-2">{openDocMenuButton(doc)}</div>
+              </article>
+            ) : (
+              <article key={doc.id} data-folder-document={doc.id}
+                draggable onDragStart={event => { event.stopPropagation(); setDragDocument(event, doc.id); }} onDragEnd={clearActiveDrag}
+                className="group flex items-center justify-between gap-3 rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] px-4 py-3 hover:bg-[var(--ui-hover)] transition-colors">
+                <button type="button" onClick={() => actions.onOpenDocument(doc.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer">
+                  <FileText aria-hidden="true" className="h-7 w-7 shrink-0 text-[var(--ui-text)]" strokeWidth={1.35} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{doc.title || 'Không có tiêu đề'}</span>
+                    <span className="mt-0.5 block text-xs text-[var(--ui-muted)] tabular-nums">Cập nhật {date(doc.updatedAt)}</span>
+                  </span>
+                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <DocumentRolePill role={doc.permission ?? 'owner'} />
+                  {openDocMenuButton(doc)}
+                </div>
+              </article>
+            ))}
           </div>}
-        {(notes.length > 0 || (mode === 'structure' && children.length > 0)) &&
-          <div className={`rounded-xl border border-[var(--ui-border)] ${mode === 'structure' || !children.length ? '' : 'mt-5'}`}>
+        {mode === 'structure' && (notes.length > 0 || children.length > 0) &&
+          <div className="rounded-xl border border-[var(--ui-border)]">
             <table aria-label="Danh sách tài liệu" className="w-full table-fixed border-separate border-spacing-0 text-xs">
               <thead className="text-[var(--ui-muted)] [&_th]:border-b [&_th]:border-[var(--ui-border)] [&_th]:bg-[var(--ui-subtle)] [&_th]:py-2.5 [&_th]:font-medium">
                 <tr>
@@ -185,7 +240,7 @@ export function FolderPage({ folderId, rootSpace, favoritesOnly = false, documen
                 </tr>
               </thead>
               <tbody className="[&>tr:not(:last-child)>td]:border-b [&>tr:not(:last-child)>td]:border-[var(--ui-border)]/50">
-                {mode === 'structure' ? tree(folder.id) : notes.map(doc => documentRow(doc))}
+                {tree(folder.id)}
               </tbody>
             </table>
           </div>}
@@ -193,7 +248,8 @@ export function FolderPage({ folderId, rootSpace, favoritesOnly = false, documen
       </section>
     </div>
     <DocumentActionMenu isOpen={!!menuDocument} isFavorite={menuDocument?.isFavorite}
-      position={documentMenu || undefined} onClose={() => setDocumentMenu(null)}
+      triggerRef={documentMenuTriggerRef}
+      position={documentMenu || undefined} onClose={() => { documentMenuTriggerRef.current = null; setDocumentMenu(null); }}
       onToggleFavorite={menuDocument?.space === 'personal' ? () => actions.onToggleFavorite(menuDocument.id) : undefined}
       onDuplicate={actions.onDuplicateDocument ? () => { if (menuDocument) actions.onDuplicateDocument?.(menuDocument.id); } : undefined}
       onRename={() => { if (menuDocument) setRenameId(menuDocument.id); }}

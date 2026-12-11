@@ -430,7 +430,8 @@ export const Sidebar2: React.FC<SidebarProps> = ({
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setShowQuickActionMenu(false);
       }
-      if (docMenuRef.current && !docMenuRef.current.contains(e.target as Node)) {
+      if (docMenuRef.current && !docMenuRef.current.contains(e.target as Node) && !docMenuTriggerRef.current?.contains(e.target as Node)) {
+        docMenuTriggerRef.current = null;
         setDocMenuState({ isOpen: false, doc: null, position: { top: 0, left: 0 } });
       }
     };
@@ -456,8 +457,14 @@ export const Sidebar2: React.FC<SidebarProps> = ({
     viewState.type === 'document' && viewState.documentId === docId;
 
   // Handle open document menu with exact popup position
+  const docMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const handleOpenDocMenu = (doc: Document, e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
+    if (docMenuState.isOpen && docMenuState.doc?.id === doc.id) {
+      closeDocMenu();
+      return;
+    }
+    docMenuTriggerRef.current = e.currentTarget;
     const rect = e.currentTarget.getBoundingClientRect();
     const menuWidth = 260;
     const menuHeight = 390;
@@ -481,6 +488,7 @@ export const Sidebar2: React.FC<SidebarProps> = ({
   };
 
   const closeDocMenu = () => {
+    docMenuTriggerRef.current = null;
     setDocMenuState({ isOpen: false, doc: null, position: { top: 0, left: 0 } });
   };
 
@@ -953,6 +961,7 @@ export const Sidebar2: React.FC<SidebarProps> = ({
       {shareDocument && <DocumentLinkShare document={shareDocument} onClose={() => setShareDocument(null)} />}
       <DocumentActionMenu
         ref={docMenuRef}
+        triggerRef={docMenuTriggerRef}
         isOpen={docMenuState.isOpen && !!docMenuState.doc}
         isFavorite={docMenuState.doc?.isFavorite}
         position={docMenuState.position}

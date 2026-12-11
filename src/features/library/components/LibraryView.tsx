@@ -187,6 +187,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const authorMenuRef = useRef<HTMLDivElement>(null);
   const sortMenuRef = useRef<HTMLDivElement>(null);
   const rowMenuRef = useRef<HTMLDivElement>(null);
+  const rowMenuTriggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -206,7 +207,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       if (sortMenuRef.current && !sortMenuRef.current.contains(target)) {
         setShowSortMenu(false);
       }
-      if (rowMenuRef.current && !rowMenuRef.current.contains(target)) {
+      if (rowMenuRef.current && !rowMenuRef.current.contains(target) && !rowMenuTriggerRef.current?.contains(target)) {
+        rowMenuTriggerRef.current = null;
         setActiveRowDoc(null);
       }
     };
@@ -344,6 +346,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   // Open context menu for row
   const handleOpenRowMenu = (doc: Document, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (activeRowDoc?.id === doc.id) {
+      rowMenuTriggerRef.current = null;
+      setActiveRowDoc(null);
+      return;
+    }
+    rowMenuTriggerRef.current = e.currentTarget as HTMLElement;
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const menuWidth = 240;
     const menuHeight = 280;
@@ -1469,12 +1477,13 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       {shareDocument && <DocumentLinkShare document={shareDocument} onClose={() => setShareDocument(null)} />}
       <DocumentActionMenu
         ref={rowMenuRef}
+        triggerRef={rowMenuTriggerRef}
         isOpen={!!activeRowDoc}
         isFavorite={activeRowDoc?.isFavorite}
         position={rowMenuPos}
         onShare={() => { if (activeRowDoc) setShareDocument(activeRowDoc); }}
         onDuplicate={onDuplicateDocument ? () => { if (activeRowDoc) onDuplicateDocument(activeRowDoc.id); } : undefined}
-        onClose={() => setActiveRowDoc(null)}
+        onClose={() => { rowMenuTriggerRef.current = null; setActiveRowDoc(null); }}
         onToggleFavorite={activeRowDoc?.space === 'personal' ? () => onToggleFavorite(activeRowDoc.id) : undefined}
         onRename={() => {
           if (activeRowDoc) {

@@ -1690,8 +1690,12 @@ test('folder explorer shows access roles for documents in the structure and list
   assert.equal(document.querySelector<HTMLTableRowElement>('main [data-folder-entry="fld_work"]')?.cells[roleColumn()].textContent, '—');
 
   await click(document.querySelector('main [aria-label="Dạng Danh sách"]'));
-  assert.equal(roleOf('commenter'), 'Người nhận xét');
-  assert.equal(roleOf('editor'), 'Người chỉnh sửa');
+  assert.equal(document.querySelector('table[aria-label="Danh sách tài liệu"]'), null);
+  assert.equal(document.querySelector('[data-folder-document="folder-role-commenter"] [data-document-role]')?.textContent, 'Người nhận xét');
+  assert.equal(document.querySelector('[data-folder-document="folder-role-editor"] [data-document-role]')?.textContent, 'Người chỉnh sửa');
+  await click(document.querySelector('main [aria-label="Dạng Lưới"]'));
+  assert.equal(document.querySelector('table[aria-label="Danh sách tài liệu"]'), null);
+  assert.equal(document.querySelector('[data-folder-document="folder-role-commenter"] [data-document-role]')?.textContent, 'Người nhận xét');
   await mount('/folders/fld_work');
   assert.equal(roleOf('owner'), 'Chủ sở hữu');
   assert.equal(roleOf('viewer'), 'Người xem');
@@ -1700,6 +1704,32 @@ test('folder explorer shows access roles for documents in the structure and list
   assert(ownerPill.querySelector('svg.lucide-shield-check'));
   await click(ownerRow.querySelector('td button'));
   assert.equal(document.querySelector('[data-doc-header-actions] [data-document-role="owner"]')?.outerHTML, ownerPill.outerHTML);
+});
+
+test('clicking a document three-dots button opens the menu and clicking it again closes it', async () => {
+  const realClick = async (element: Element | null | undefined) => {
+    assert(element, 'Expected clickable element to exist');
+    await act(async () => {
+      element.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }));
+      element.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    });
+  };
+  const menu = () => document.querySelector('[role="menu"][aria-label="Thao tác tài liệu"]');
+
+  await mount('/folders/fld_work');
+  await click(document.querySelector('main [aria-label="Dạng Lưới"]'));
+  const cardMoreButton = document.querySelector('main [data-folder-document] button[aria-label^="Tùy chọn tài liệu "]');
+  assert.equal(menu(), null);
+  await realClick(cardMoreButton);
+  assert(menu(), 'Expected folder document action menu to open on first click');
+  await realClick(cardMoreButton);
+  assert.equal(menu(), null, 'Expected folder document action menu to close on second click');
+
+  const sidebarMoreButton = document.querySelector('aside [data-sidebar-document] button[aria-label^="Tùy chọn "]');
+  await realClick(sidebarMoreButton);
+  assert(menu(), 'Expected sidebar document action menu to open on first click');
+  await realClick(sidebarMoreButton);
+  assert.equal(menu(), null, 'Expected sidebar document action menu to close on second click');
 });
 
 test('folder explorer defaults to structure and supports cards, rows, sorting, navigation and moves', async () => {
@@ -1739,6 +1769,9 @@ test('folder explorer defaults to structure and supports cards, rows, sorting, n
   assert(!main.textContent?.includes('Explorer nested note'));
   await click(main.querySelector('[aria-label="Dạng Lưới"]'));
   assert(main.querySelector('[data-folder-mode="grid"]'));
+  assert.equal(main.querySelector('table[aria-label="Danh sách tài liệu"]'), null);
+  const gridNoteCard = main.querySelector('article[data-folder-document="explorer-note"]')!;
+  assert(gridNoteCard && gridNoteCard.textContent?.includes('Explorer root note') && gridNoteCard.querySelector('[data-document-role="owner"]'));
   assert.deepEqual(Array.from(main.querySelectorAll('[data-folder-entry]')).map(node => node.getAttribute('data-folder-entry')), ['explorer-beta', 'explorer-alpha']);
   const alphaCard = main.querySelector('[data-folder-entry="explorer-alpha"]');
   const betaCard = main.querySelector('[data-folder-entry="explorer-beta"]');
@@ -1750,6 +1783,9 @@ test('folder explorer defaults to structure and supports cards, rows, sorting, n
   await act(async () => { sort.value = 'name-desc'; sort.dispatchEvent(new window.Event('change', { bubbles: true })); });
   await click(main.querySelector('[aria-label="Dạng Danh sách"]'));
   assert(main.querySelector('[data-folder-mode="list"]'));
+  assert.equal(main.querySelector('table[aria-label="Danh sách tài liệu"]'), null);
+  const listNoteRow = main.querySelector('article[data-folder-document="explorer-note"]')!;
+  assert(listNoteRow && listNoteRow.textContent?.includes('Cập nhật') && listNoteRow.querySelector('[data-document-role="owner"]'));
   assert.equal(main.querySelector('[data-folder-entry]')?.getAttribute('data-folder-entry'), 'explorer-beta');
   await click(main.querySelector('[aria-label="Tùy chọn thư mục Alpha"]'));
   await click(button('Đổi tên', document.querySelector('[role="menu"][aria-label="Thao tác thư mục Alpha"]')!));
@@ -6008,6 +6044,7 @@ test('templates gallery shows "Xem trước" button on cards and opens centered 
   assert(dialog(), 'Centered preview dialog should open after clicking Xem trước');
   assert.equal(dialog()!.getAttribute('aria-label'), 'Xem trước Biên bản cuộc họp');
   assert.equal(dialog()!.querySelector('[data-template-preview-pager]'), null);
+  assert.equal(dialog()!.textContent?.includes('Bao gồm các phần:'), false);
   assert.equal(button('Nhân bản thành mẫu mới', dialog()!), undefined);
 
   await click(dialog()!.querySelector('button[aria-label="Đóng xem trước"]'));

@@ -225,26 +225,11 @@ export const TemplatesPage: React.FC<{
             </button>
           </header>
 
-          <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--ui-subtle)]/40 p-5 space-y-4">
+          <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--ui-subtle)]/40 p-5">
             <div className="rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-3">
               {'diagram' in selected ? <MindMap root={selected.diagram} preview /> : 'sheet' in selected
                 ? <SpreadsheetGrid sheet={selected.sheet} minRows={8} /> : <NoteTemplatePreview blocks={selected.blocks} />}
             </div>
-            {!('diagram' in selected) && !('sheet' in selected) && (
-              <div className="rounded-xl border border-[var(--ui-border)] bg-[var(--ui-surface)] p-4 space-y-2">
-                <p className="text-xs font-semibold text-[var(--ui-text)]">Bao gồm các phần:</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {selected.blocks
-                    .filter(block => (/^h[1-4]$/.test(block.type) && block.content) || block.type.startsWith('meeting_'))
-                    .map(block => (
-                      <p key={block.id} className="flex items-center gap-2 text-xs text-[var(--ui-muted)]">
-                        <FileText className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{block.type === 'meeting_info' ? 'Thông tin cuộc họp' : block.content}</span>
-                      </p>
-                    ))}
-                </div>
-              </div>
-            )}
           </div>
 
           <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--ui-border)] bg-[var(--ui-surface)] px-5 py-3.5">

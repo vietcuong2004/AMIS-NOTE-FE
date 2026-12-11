@@ -53,6 +53,7 @@ export const WorkspaceDocumentListView: React.FC<WorkspaceDocumentListViewProps>
   const [shareDocId, setShareDocId] = useState<string | null>(null);
 
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const docMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -136,6 +137,12 @@ export const WorkspaceDocumentListView: React.FC<WorkspaceDocumentListViewProps>
 
   const openDocumentRowMenu = (event: React.MouseEvent<HTMLButtonElement>, docId: string) => {
     event.stopPropagation();
+    if (docMenuState?.id === docId) {
+      docMenuTriggerRef.current = null;
+      setDocMenuState(null);
+      return;
+    }
+    docMenuTriggerRef.current = event.currentTarget;
     const rect = event.currentTarget.getBoundingClientRect();
     setDocMenuState({
       id: docId,
@@ -592,8 +599,12 @@ export const WorkspaceDocumentListView: React.FC<WorkspaceDocumentListViewProps>
       <DocumentActionMenu
         isOpen={!!activeMenuDoc}
         isFavorite={activeMenuDoc?.isFavorite}
+        triggerRef={docMenuTriggerRef}
         position={docMenuState || undefined}
-        onClose={() => setDocMenuState(null)}
+        onClose={() => {
+          docMenuTriggerRef.current = null;
+          setDocMenuState(null);
+        }}
         onToggleFavorite={
           activeMenuDoc?.space === 'personal'
             ? () => actions.onToggleFavorite(activeMenuDoc.id)
