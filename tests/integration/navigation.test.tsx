@@ -4,7 +4,8 @@ import { MIND_MAP_DOCUMENTS_KEY } from '@/services/storage/mindMapStorage';
 import { layoutConfig } from '@/app/config/layoutConfig';
 import { ONBOARDING_DEFERRED_KEY, ONBOARDING_STATUS_KEY, ONBOARDING_STEP_KEY, tourSteps } from '@/features/onboarding/tourSteps';
 import React, { act } from 'react';
-import { before, after, afterEach, test } from 'node:test';
+import { before, beforeEach, after, afterEach, test } from 'node:test';
+import { seedLegacyWorkspace } from '../fixtures/legacyMockWorkspace';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import type { Root } from 'react-dom/client';
@@ -30,6 +31,10 @@ before(async () => {
   ({ createRoot } = await import('react-dom/client'));
   ({ default: App } = await import('@/app/App'));
   ({ getStoredDocuments } = await import('@/services/storage/storage'));
+});
+
+beforeEach(() => {
+  seedLegacyWorkspace();
 });
 
 afterEach(async () => {
@@ -201,6 +206,10 @@ test('inline comments survive navigation within the session and disappear when t
     field().setSelectionRange(4, 17);
     field().dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }));
   });
+  assert.equal(document.querySelector('button[aria-label="Thêm nhận xét"]'), null);
+  await act(async () => {
+    field().dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }));
+  });
   await click(document.querySelector('button[aria-label="Thêm nhận xét"]'));
   assert.equal(field().selectionStart, 4);
   assert.equal(field().selectionEnd, 17);
@@ -249,6 +258,10 @@ test('inline comments survive navigation within the session and disappear when t
     field().focus();
     field().setSelectionRange(8, 21);
     field().dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }));
+  });
+  assert.equal(document.querySelector('button[aria-label="Thêm nhận xét"]'), null);
+  await act(async () => {
+    field().dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 80, clientY: 120 }));
   });
   await click(document.querySelector('button[aria-label="Thêm nhận xét"]'));
   await fill(panel().querySelector<HTMLTextAreaElement>('[aria-label="Nhập nhận xét của bạn..."]')!, 'Nhận xét trùng phạm vi');
@@ -658,9 +671,12 @@ test('favorite production minutes opens in personal space and company notes have
   layoutConfig.useSidebar2 = true;
   try {
     await mount('/private');
-    const favorites = document.querySelector('[aria-label="Danh sách yêu thích"]')!;
-    assert.equal(favorites.querySelector('[data-sidebar-document="doc_odt_meeting_20261026"]'), null);
-    await click(favorites.querySelector('[data-sidebar-document="doc_personal_production_meeting"]'));
+    assert.equal(document.querySelector('[aria-label="Danh sách yêu thích"]'), null);
+    await click(button('YÊU THÍCH', document.querySelector('aside')!));
+    assert.equal(window.location.pathname, '/favorites');
+    const favoritesPage = document.querySelector('[data-workspace-doc-list="favorites"]')!;
+    assert.equal(favoritesPage.querySelector('[data-doc-list-row="doc_odt_meeting_20261026"]'), null);
+    await click(button('Biên bản giao ban sản xuất', favoritesPage));
     assert.equal(window.location.pathname, '/documents/doc_personal_production_meeting');
     assert.equal(document.querySelector('[aria-label="Không gian tài liệu"]')?.getAttribute('data-space'), 'personal');
     assert(getStoredDocuments().find(doc => doc.id === 'doc_personal_production_meeting')?.isPrivate);
@@ -710,39 +726,38 @@ test('library tabs preserve the sidebar workspace in both sidebar variants', asy
       const workspace = () => newSidebar ? document.querySelector('[role="combobox"][aria-label="Không gian tài liệu"]')?.getAttribute('data-space')
         : document.querySelector('[role="tab"][aria-selected="true"]')?.id.replace('space-tab-', '');
       const openLibrary = async () => click(document.querySelector('aside button[aria-label="Thư viện"]'));
-      await openLibrary();
-      await click(button('Công ty', document.querySelector('main')!));
-      assert.equal(window.location.pathname, '/library/company');
-      assert.equal(workspace(), 'personal');
+      await mount('/library/private');
+      for (const label of ['Của tôi', 'Công ty', 'Được chia sẻ', 'Gần đây', 'Tất cả']) {
+        await click(button(label, document.querySelector('main')!));
+        assert.equal(workspace(), 'personal');
+      }
+      assert.equal(window.location.pathname, '/library/all');
+      assert(document.querySelector('main')?.textContent?.includes('Tính năng đang phát triển'));
       if (newSidebar) {
         await click(document.querySelector('[role="combobox"][aria-label="Không gian tài liệu"]'));
         await click(document.querySelector('[role="option"][data-space="company"]'));
       } else await click(document.getElementById('space-tab-company'));
       assert.equal(workspace(), 'company');
       await openLibrary();
-      for (const label of ['Của tôi', 'Công ty', 'Được chia sẻ', 'Gần đây', 'Tất cả']) {
-        await click(button(label, document.querySelector('main')!));
-        assert.equal(workspace(), 'company');
-      }
+      assert.equal(window.location.pathname, '/library/all');
+      assert.equal(workspace(), 'company');
     }
   } finally { layoutConfig.useSidebar2 = false; }
 });
 
-test('favorites uses folder explorer layout and removes documents when unstarred', async () => {
+test('favorites uses document list layout and removes documents when unstarred', async () => {
   await mount('/favorites');
   const main = document.querySelector('main')!;
   assert.equal(heading(), 'Yêu thích');
-  assert(main.querySelector('[aria-label="Đường dẫn thư mục"]'));
-  assert(main.querySelector('[data-folder-mode="structure"]'));
-  assert(main.querySelector('[data-folder-document="doc_personal_production_meeting"]'));
-  assert.equal(main.querySelector('[data-folder-document="doc_week_plan"]'), null);
-  assert(main.querySelector('[data-folder-entry="fld_work"]'));
-  assert.equal(main.querySelector('[data-folder-entry="fld_projects"]'), null);
-  for (const [label, mode] of [['Lưới', 'grid'], ['Danh sách', 'list'], ['Structure', 'structure']]) {
-    await click(main.querySelector(`[aria-label="Dạng ${label}"]`));
-    assert(main.querySelector(`[data-folder-mode="${mode}"]`));
-  }
-  await click(main.querySelector('[data-folder-document] button[aria-label^="Tùy chọn tài liệu"]'));
+  const favPage = main.querySelector('[data-workspace-doc-list="favorites"]')!;
+  assert(favPage);
+  assert(favPage.querySelector('[data-doc-list-row="doc_personal_production_meeting"]'));
+  assert.equal(favPage.querySelector('[data-doc-list-row="doc_week_plan"]'), null);
+  await click(favPage.querySelector('[aria-label="Dạng lưới"]'));
+  assert(favPage.querySelector('[data-doc-list-card="doc_personal_production_meeting"]'));
+  await click(favPage.querySelector('[aria-label="Dạng danh sách"]'));
+  assert(favPage.querySelector('[data-doc-list-row="doc_personal_production_meeting"]'));
+  await click(favPage.querySelector('[data-doc-list-row] button[aria-label^="Tùy chọn tài liệu"]'));
   await click(button('Xóa khỏi mục Yêu thích'));
   assert(!getStoredDocuments().find(doc => doc.id === 'doc_personal_production_meeting')?.isFavorite);
   assert(main.textContent?.includes('Chưa có tài liệu nào được gắn sao yêu thích.'));
@@ -860,21 +875,13 @@ test('Sidebar2 switches workspaces, preserves folder actions and keeps only one 
     assert.equal(select.title, 'Ghi chép của tôi');
     assert(!sidebar.textContent?.includes('Gần đây'));
     assert(sidebar.textContent?.includes('YÊU THÍCH'));
-    const favoriteToggle = sidebar.querySelector('[aria-label="Thu gọn hoặc mở mục yêu thích"]')!;
-    await click(favoriteToggle);
     assert.equal(sidebar.querySelector('[aria-label="Danh sách yêu thích"]'), null);
-    await click(favoriteToggle);
-    assert(sidebar.querySelector('[aria-label="Danh sách yêu thích"]'));
+    assert.equal(sidebar.querySelector('[aria-label="Thu gọn hoặc mở mục yêu thích"]'), null);
     assert(button('GHI CHÉP CỦA TÔI', sidebar));
     assert(sidebar.querySelector('[data-folder-id="deep-default"]'));
     assert.equal(sidebar.querySelector('[aria-label="Thu gọn thư mục Thư mục con"]')?.getAttribute('aria-expanded'), 'true');
     assert.equal(sidebar.querySelector('[aria-label="Mở thư mục Thư mục cháu"]')?.getAttribute('aria-expanded'), 'false');
     assert.equal(sidebar.querySelector('[aria-label="Mở thư mục Cá nhân"]')?.getAttribute('aria-expanded'), 'false');
-    const favorites = sidebar.querySelector('[aria-label="Danh sách yêu thích"]')!;
-    assert(favorites.querySelector('[data-sidebar-document="doc_personal_production_meeting"]'));
-    assert.equal(favorites.querySelector('[data-sidebar-document="doc_personal_meeting_minutes"]'), null);
-    assert(favorites.classList.contains('max-h-[178px]'));
-    assert(favorites.classList.contains('overflow-y-auto'));
     assert(sidebar.querySelector('[data-space-panel="personal"]'));
     assert.equal(sidebar.querySelector('[data-space-panel="company"]'), null);
     assert(!select.closest('[data-sidebar2-scroll]'));
@@ -1055,7 +1062,7 @@ test('reading mode uses wide layout and fullscreen hides sidebar and header with
 });
 
 test('library folder tree starts collapsed and expands on demand', async () => {
-  await mount('/library/all');
+  await mount('/library/private');
   const main = document.querySelector('main')!;
   assert.equal(button('Mở tất cả', main), undefined);
   assert.equal(main.querySelector('[title="Đặt lại bộ lọc"]'), null);
@@ -2536,6 +2543,10 @@ test('space panels highlight document drops to root and display moved notes outs
 test('note rename uses the folder-style dialog and only saves on confirmation', async () => {
   await mount('/library/private');
   const doc = getStoredDocuments().find(item => !item.isTrash && item.space === 'personal')!;
+  if (doc.folderId) {
+    const expandBtn = document.querySelector(`aside button[aria-label^="Mở thư mục "]`);
+    if (expandBtn) await click(expandBtn);
+  }
   const openRename = async () => {
     const trigger = Array.from(document.querySelectorAll('aside button')).find(item => item.getAttribute('aria-label') === `Tùy chọn ${doc.title}` && item.closest('[data-sidebar-document]')?.getAttribute('data-sidebar-document') === doc.id);
     await click(trigger);
@@ -2563,7 +2574,7 @@ test('note rename uses the folder-style dialog and only saves on confirmation', 
   await click(button('Lưu', dialog));
   assert.equal(getStoredDocuments().find(item => item.id === doc.id)?.title, 'Ghi chú đã đổi tên');
   assert.equal(document.querySelector('[aria-label="Đặt lại tên ghi chú"]'), null);
-  await mount('/library/all');
+  await mount('/library/private');
   const main = document.querySelector('main')!;
   await click(main.querySelector('table button[aria-expanded="false"]'));
   await click(main.querySelector('table button[title="Tùy chọn khác"]'));
@@ -2593,6 +2604,10 @@ test('share menu copies the current document URL and reports clipboard failures 
     writeText: async (value: string) => { copied = value; },
   } });
   const aside = document.querySelector('aside')!;
+  if (doc.folderId) {
+    const expandBtn = aside.querySelector('button[aria-label^="Mở thư mục "]');
+    if (expandBtn) await click(expandBtn);
+  }
   const trigger = Array.from(aside.querySelectorAll('button')).find(item => item.getAttribute('aria-label') === `Tùy chọn ${doc.title}` && item.closest('[data-sidebar-document]')?.getAttribute('data-sidebar-document') === doc.id)!;
   await click(trigger);
   await click(button('Chia sẻ', aside));
@@ -2607,7 +2622,7 @@ test('share menu copies the current document URL and reports clipboard failures 
   assert.equal(button('Sao chép liên kết', dialog), copyLink);
   assert.equal(dialog.querySelector('footer [role="status"]')?.textContent, 'Đã sao chép đường liên kết');
   await click(dialog.querySelector('button[aria-label="Đóng chia sẻ"]'));
-  await mount('/library/all');
+  await mount('/library/private');
   const main = document.querySelector('main')!;
   await click(main.querySelector('table button[aria-expanded="false"]'));
   await click(main.querySelector('table button[title="Tùy chọn khác"]'));
@@ -2692,8 +2707,8 @@ test('real sidebar and library clicks update both URL and the rendered page', as
   assert.equal(window.location.pathname, '/private'); assert.equal(heading(), 'Ghi chép của tôi');
   await click(button('Thư viện', document.querySelector('aside')!));
   assert.equal(window.location.pathname, '/library/all');
-  await click(button('Của tôi', document.querySelector('main')!));
-  assert.equal(window.location.pathname, '/library/private');
+  assert.equal(heading(), 'Thư viện');
+  assert(document.querySelector('main')?.textContent?.includes('Tính năng đang phát triển'));
 });
 
 test('Back and Forward render the page stored in browser history', async () => {
@@ -2783,7 +2798,7 @@ test('sidebar utilities duplicate documents and folder subtrees at the same leve
 });
 
 test('library document types use workspace labels and filter by workspace', async () => {
-  await mount('/library/all');
+  await mount('/library/recents');
   const main = document.querySelector('main')!;
   await click(main.querySelector('button[aria-label="Dạng danh sách"]'));
   await click(button('Loại tài liệu', main));
@@ -2815,8 +2830,11 @@ test('shared and recents library tabs disable tree mode and allow list and grid'
 });
 
 test('all library navigation tabs, sidebar lists and folder names have working routes', async () => {
-  for (const [label, path] of [['Của tôi', '/library/private'], ['Công ty', '/library/company'], ['Được chia sẻ', '/library/shared'], ['Gần đây', '/library/recents'], ['Mẫu', '/templates']]) {
-    await mount('/library/all');
+  await mount('/library/all');
+  assert.equal(heading(), 'Thư viện');
+  assert(document.querySelector('main')?.textContent?.includes('Tính năng đang phát triển'));
+  for (const [label, path] of [['Của tôi', '/library/private'], ['Công ty', '/library/company'], ['Được chia sẻ', '/library/shared'], ['Gần đây', '/library/recents'], ['Mẫu', '/templates']] as const) {
+    await mount('/library/private');
     await click(button(label, document.querySelector('main')!));
     assert.equal(window.location.pathname, path);
     if (path !== '/templates') {
@@ -2872,34 +2890,24 @@ test('all library template actions create, persist and open distinct document UR
   assert(document.querySelector('.mind-map-canvas--page'));
 });
 
-test('mind map, Excel, and library templates use the same card design', async () => {
-  const cardDesign = (card: Element) => [card.parentElement?.className, card.className,
-    card.querySelector('.template-gallery-preview')?.className, card.querySelector('h2')?.className,
-    card.querySelector('h2 + p')?.className, card.querySelector('button[aria-label^="Sử dụng mẫu "]')?.className];
-  async function readLayout(path: string) {
-    await mount(path);
-    const preview = document.querySelector('main .template-gallery-preview')!;
-    assert(preview.classList.contains('h-48'));
-    const card = preview.closest('article')!;
-    const gallery = card.closest('section')!;
-    assert(gallery.parentElement?.classList.contains('px-[5vw]'));
-    return { galleryDesign: [gallery.parentElement?.className, gallery.className], cardDesign: cardDesign(card),
-      preview: preview.innerHTML, icon: card.querySelector('h2 svg')?.outerHTML };
+test('mind map, Excel, and library templates use the same card design and legacy template routes are removed', async () => {
+  for (const removedPath of ['/private/mind-maps', '/company/mind-maps', '/private/excel-templates', '/company/excel-templates']) {
+    await mount(removedPath);
+    assert.equal(heading(), 'Không tìm thấy trang');
   }
-  const mindMap = await readLayout('/private/mind-maps');
-  const excel = await readLayout('/private/excel-templates');
-  assert.deepEqual(mindMap.galleryDesign, excel.galleryDesign);
-  assert.deepEqual(mindMap.cardDesign, excel.cardDesign);
 
   await mount('/templates');
-  for (const card of document.querySelectorAll('main article')) {
-    assert.deepEqual(cardDesign(card), mindMap.cardDesign);
+  const cards = Array.from(document.querySelectorAll('main article'));
+  assert(cards.length >= 3);
+  const firstPreview = cards[0].querySelector('.template-gallery-preview');
+  assert(firstPreview);
+  const signature = (card: Element) => [card.className, card.querySelector('.template-gallery-preview')?.className, card.querySelector('h2')?.className, card.querySelector('button[aria-label^="Sử dụng mẫu "]')?.className];
+  for (const card of cards) {
+    assert.deepEqual(signature(card), signature(cards[0]));
   }
-  for (const [title, expected] of [['Cuộc họp tổng quan', mindMap], ['Kế hoạch công việc (Excel)', excel]] as const) {
+  for (const title of ['Cuộc họp tổng quan', 'Kế hoạch công việc (Excel)']) {
     const previewButton = document.querySelector(`button[aria-label="Xem trước ${title}"]`)!;
     const card = previewButton.closest('article')!;
-    assert.equal(card.querySelector('.template-gallery-preview')?.innerHTML, expected.preview);
-    assert.equal(card.querySelector('h2 svg')?.outerHTML, expected.icon);
     await click(previewButton);
     assert.equal(previewButton.getAttribute('aria-pressed'), 'true');
     const selectedCard = document.querySelectorAll('main article[data-selected]');
@@ -2911,29 +2919,24 @@ test('mind map, Excel, and library templates use the same card design', async ()
   }
 });
 
-test('Excel templates open from quick actions and the library, edit cells and download a workbook', async () => {
+test('Excel quick action creates an empty workbook directly in the editor and library Excel templates remain editable', async () => {
   await mount('/folders/fld_work');
   await click(document.querySelector('aside button[title="Thao tác nhanh khác"]'));
   await click(button('Tạo mẫu Excel', document.querySelector('#quick-action-dialog')!));
-  assert.equal(window.location.pathname + window.location.search, '/private/excel-templates?folder=fld_work');
-  assert.equal(document.querySelectorAll('main article button[aria-label^="Sử dụng mẫu "]').length, 6);
-  assert.equal(document.querySelector('[aria-label="Xem trước mẫu Excel"]'), null);
-  const main = document.querySelector('main')!;
-  await click(button('Theo dõi', main));
-  assert.equal(main.querySelectorAll('article').length, 2);
-  const search = main.querySelector<HTMLInputElement>('input[aria-label="Tìm mẫu Excel"]')!;
+  const path = window.location.pathname;
+  assert.match(path, /^\/documents\//);
+  const docId = path.split('/').pop()!;
+  const created = getStoredDocuments().find(doc => doc.id === docId)!;
+  assert.equal(created.folderId, 'fld_work');
+  const blankSheet = created.blocks[0]?.properties?.spreadsheet!;
+  assert(blankSheet);
+  assert(blankSheet.headers.every(cell => cell === ''));
+  assert(blankSheet.rows.every(row => row.every(cell => cell === '')));
+  assert(document.querySelector('[aria-label="Trình chỉnh sửa bảng tính Excel"]'));
   const setInput = (input: HTMLInputElement, text: string) => act(async () => {
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, text);
     input.dispatchEvent(new window.Event('input', { bubbles: true }));
   });
-  await setInput(search, 'chi phi');
-  assert.equal(main.querySelectorAll('article').length, 1);
-  assert(main.querySelector('article .spreadsheet-grid--compact')?.textContent?.includes('Dự toán (đ)'));
-  await click(main.querySelector('article button[aria-label="Sử dụng mẫu Theo dõi chi phí"]'));
-  const path = window.location.pathname;
-  assert.match(path, /^\/documents\//);
-  const docId = path.split('/').pop()!;
-  assert.equal(getStoredDocuments().find(doc => doc.id === docId)?.folderId, 'fld_work');
   const waitForSheetActions = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 110)); });
   const selectSheetAxis = async (label: string) => {
     const anchor = document.querySelector(`[aria-label="Chọn ${label}"]`)!;
@@ -2962,7 +2965,7 @@ test('Excel templates open from quick actions and the library, edit cells and do
     URL.createObjectURL = blob => { downloaded.blob = blob as Blob; return 'blob:workbook'; };
     window.HTMLAnchorElement.prototype.click = function () { downloaded.filename = this.download; };
     await click(document.querySelector('[aria-label="Tải xuống Excel"]'));
-    assert.equal(downloaded.filename, 'Theo dõi chi phí.xlsx');
+    assert.equal(downloaded.filename, 'Bảng tính mới.xlsx');
     const bytes = await downloaded.blob!.arrayBuffer();
     assert.equal(new DataView(bytes).getUint32(0, true), 0x04034b50);
     assert.match(new TextDecoder().decode(bytes), /<c r="D2"><v>2100000<\/v><\/c>/);
@@ -2975,6 +2978,11 @@ test('Excel templates open from quick actions and the library, edit cells and do
   const topic = document.querySelector<HTMLSelectElement>('select[aria-label="Chủ đề mẫu"]')!;
   await act(async () => { topic.value = 'Excel'; topic.dispatchEvent(new window.Event('change', { bubbles: true })); });
   assert.equal(document.querySelectorAll('main article').length, 6);
+  await click(document.querySelector('[aria-label="Sử dụng mẫu Theo dõi chi phí (Excel)"]'));
+  assert(document.querySelector('[aria-label="Trình chỉnh sửa bảng tính Excel"]'));
+  assert.equal(document.querySelector<HTMLInputElement>('[aria-label="Ô D2"]')?.value, '1500000');
+  await mount('/templates');
+  await act(async () => { topic.value = 'Excel'; topic.dispatchEvent(new window.Event('change', { bubbles: true })); });
   await click(document.querySelector('[aria-label="Sử dụng mẫu Kế hoạch công việc (Excel)"]'));
   assert(document.querySelector('[aria-label="Trình chỉnh sửa bảng tính Excel"]'));
   assert.equal(document.querySelector<HTMLSelectElement>('[aria-label="Ô E2"]')?.value, 'Hoàn thành');
@@ -3396,8 +3404,8 @@ test('mind map connections draw a single Bézier curve tangent to both node edge
     };
   } as unknown as typeof originalContext;
   try {
-    await mount('/private/mind-maps');
-    await click(button('Sử dụng mẫu', document.querySelector('[aria-labelledby="mind-map-overview-title"]')!));
+    await mount('/templates');
+    await click(document.querySelector('button[aria-label="Sử dụng mẫu Cuộc họp tổng quan"]'));
     const curve = curves.get('topics')!;
     assert(curve);
     const [firstX, firstY, secondX, secondY, endX, endY] = curve.points;
@@ -3447,8 +3455,8 @@ test('mind map inspector updates one selected node, previews every edit and rest
   const press = (label: string) => click(inspector().querySelector(`button[aria-label="${label}"]`));
 
   try {
-    await mount('/private/mind-maps');
-    await click(button('Sử dụng mẫu', document.querySelector('[aria-labelledby="mind-map-overview-title"]')!));
+    await mount('/templates');
+    await click(document.querySelector('button[aria-label="Sử dụng mẫu Cuộc họp tổng quan"]'));
     const path = window.location.pathname;
     const docId = decodeURIComponent(path.split('/').pop()!);
     assert.match(inspector().textContent!, /Chọn một node trên sơ đồ/);
@@ -3543,9 +3551,9 @@ test('mind map inspector updates one selected node, previews every edit and rest
 });
 
 test('mind map nodes can be resized and deleted while retaining child branches', async () => {
-  await mount('/company/mind-maps');
-  const template = document.querySelector('article[aria-labelledby="mind-map-departments-title"]')!;
-  await click(button('Sử dụng mẫu', template));
+  await mount('/company');
+  await click(button('Mẫu ghi chú', document.querySelector('aside')!));
+  await click(document.querySelector('button[aria-label="Sử dụng mẫu Theo phòng ban"]'));
   const path = window.location.pathname;
   const node = (id: string) => document.querySelector<HTMLElement>(`[data-mind-map-node="${id}"]`)!;
   const decision = node('sales-decision');
@@ -3881,31 +3889,34 @@ test('both sidebars omit unclassified folders and place new notes at the top abo
   assert.equal(document.querySelector('aside [aria-label="Danh sách gần đây"]'), null);
 });
 
-test('selecting text by mouse or keyboard opens EditTextDialog and clearing selection closes it', async () => {
+test('highlighting text does not auto-open EditTextDialog and right-clicking selection or cursor opens it', async () => {
   const initialDoc = getStoredDocuments().find(doc => doc.id === 'doc_week_plan')!;
   await mount(`/documents/${initialDoc.id}`);
   const textarea = document.querySelector('#document-editor-container textarea') as HTMLTextAreaElement;
   assert(textarea, 'Expected at least one textarea in document editor');
   assert(textarea.value.length >= 7, 'Expected textarea to contain initial document text');
   textarea.style.fontSize = '19px';
+  const formatMenu = () => document.querySelector('[aria-label="Định dạng văn bản"]');
+
+  // Highlighting with mouse or keyboard must NOT auto-open EditTextDialog
   await act(async () => {
     textarea.focus();
     textarea.setSelectionRange(0, 7);
     textarea.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }));
   });
-  const formatMenu = () => document.querySelector('[aria-label="Định dạng văn bản"]');
-  assert(formatMenu(), 'Mouse selection must open EditTextDialog');
-  await act(async () => {
-    textarea.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
-    textarea.dispatchEvent(new window.KeyboardEvent('keyup', { bubbles: true, key: 'Escape' }));
-  });
-  assert.equal(formatMenu(), null, 'Releasing Escape must not reopen the menu');
+  assert.equal(formatMenu(), null, 'Mouse highlighting must not auto-open EditTextDialog');
   await act(async () => {
     textarea.setSelectionRange(0, 6);
     textarea.dispatchEvent(new window.KeyboardEvent('keyup', { bubbles: true, key: 'ArrowLeft', shiftKey: true }));
   });
-  const dialog = formatMenu();
-  assert(dialog, 'Keyboard selection must open EditTextDialog');
+  assert.equal(formatMenu(), null, 'Keyboard highlighting must not auto-open EditTextDialog');
+
+  // Right-click on highlighted text opens EditTextDialog
+  await act(async () => {
+    textarea.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
+  });
+  const dialog = formatMenu()!;
+  assert(dialog, 'Right-clicking highlighted text must open EditTextDialog');
   assert.equal(textarea.selectionStart, 0);
   assert.equal(textarea.selectionEnd, 6);
   assert.equal(dialog.querySelector('input[placeholder="Tìm kiếm hành động…"]'), null);
@@ -3954,15 +3965,21 @@ test('selecting text by mouse or keyboard opens EditTextDialog and clearing sele
     assert.equal(formatted.style.textAlign, expectedAlign);
   }
 
-  // Clicking the same field collapses the range before mouseup reads the selection again.
+  // Pressing Escape closes EditTextDialog; placing cursor without selection and right-clicking opens it again
+  await act(async () => {
+    textarea.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+  });
+  assert.equal(formatMenu(), null, 'Pressing Escape must close EditTextDialog');
   await act(async () => {
     textarea.focus();
-    textarea.setSelectionRange(0, 6);
-    textarea.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, detail: 1 }));
-    textarea.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true }));
+    textarea.setSelectionRange(2, 2);
+    textarea.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 140, clientY: 180 }));
   });
-  assert.equal(textarea.selectionStart, textarea.selectionEnd);
-  assert.equal(formatMenu(), null, 'Expected EditTextDialog to close when text is no longer highlighted');
+  assert(formatMenu(), 'Right-clicking at cursor position without text highlight must open EditTextDialog');
+  await act(async () => {
+    textarea.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 0, detail: 1 }));
+  });
+  assert.equal(formatMenu(), null, 'Clicking outside EditTextDialog must close it');
 });
 
 test('folder and document drag and drop updates hierarchy and persists to storage', async () => {
@@ -4486,7 +4503,7 @@ test('Quick Note prevents autosave race conditions and preserves content on fail
 
 test('Quick Note renders as a draggable non-modal dialog while underlying screens remain interactive', async () => {
   memoryStorage.clear();
-  await mount('/documents/doc_week_plan');
+  await mount('/documents/doc_amis_note_plan');
   await click(document.querySelector('aside button[aria-label="Quick Note"]'));
 
   const dialog = document.querySelector<HTMLElement>('[data-quick-note-modal]')!;
@@ -4900,7 +4917,7 @@ test('Quick Note auto-centers on open and supports full multi-block selection hi
   await click(dialog.querySelector('button[aria-label="Quay lại ghi chú gần đây"]'));
   await click(dialog.querySelector('[data-quick-note-item="qn-multi-sel"]'));
 
-  // 2. Ctrl+A inside Quick Note highlights ALL 4 blocks ("hiệu ứng bôi đen toàn bộ") rather than 1 line,
+  // 2. 1st Ctrl+A selects the current block text; 2nd Ctrl+A selects ALL 4 blocks ("hiệu ứng bôi đen toàn bộ"),
   // while editor body uses compact symmetric px-[5%] side padding without pl-14 / -ml-14 indentation.
   const qEditorBody = dialog.querySelector<HTMLElement>('[data-quick-note-editor-body]')!;
   assert(qEditorBody.className.includes('px-[5%]'));
@@ -4910,10 +4927,17 @@ test('Quick Note auto-centers on open and supports full multi-block selection hi
   const qFirstTextarea = dialog.querySelector<HTMLTextAreaElement>('[data-block-id="qm-1"] textarea')!;
   await act(async () => {
     qFirstTextarea.focus();
+    qFirstTextarea.setSelectionRange(0, 0);
+    qFirstTextarea.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'a', code: 'KeyA', ctrlKey: true, bubbles: true, cancelable: true }));
+  });
+  assert.equal(dialog.querySelectorAll('[data-block-id][data-block-selected="true"]').length, 0, '1st Ctrl+A must select current block text first');
+  assert.equal(qFirstTextarea.selectionStart, 0);
+  assert.equal(qFirstTextarea.selectionEnd, qFirstTextarea.value.length);
+  await act(async () => {
     qFirstTextarea.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'a', code: 'KeyA', ctrlKey: true, bubbles: true, cancelable: true }));
   });
   const selectedBlocksAfterCtrlA = dialog.querySelectorAll('[data-block-id][data-block-selected="true"]');
-  assert.equal(selectedBlocksAfterCtrlA.length, 4, 'Ctrl+A must select and highlight all 4 blocks');
+  assert.equal(selectedBlocksAfterCtrlA.length, 4, '2nd Ctrl+A must select and highlight all 4 blocks');
   assert.equal(dialog.querySelectorAll('[data-block-selection-highlight="true"]').length, 4);
 
   // Copy highlighted blocks via native copy event -> paste replaces/inserts formatted blocks cleanly.
@@ -4972,11 +4996,18 @@ test('Quick Note auto-centers on open and supports full multi-block selection hi
   assert.equal(dialog.querySelectorAll('[data-block-id]').length, 1);
   assert(dialog.querySelector('[data-block-id="qm-4"]'));
 
-  // 4. Main document editor (#document-editor-container) also highlights all blocks on Ctrl+A and replaces them cleanly on Paste.
+  // 4. Main document editor (#document-editor-container): 1st Ctrl+A selects current block, 2nd Ctrl+A selects all blocks and replaces them on Paste.
   const docContainer = document.querySelector<HTMLElement>('#document-editor-container')!;
   const docTextarea = docContainer.querySelector<HTMLTextAreaElement>('[data-block-id="ms-doc-1"] textarea')!;
   await act(async () => {
     docTextarea.focus();
+    docTextarea.setSelectionRange(0, 0);
+    docTextarea.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'a', code: 'KeyA', ctrlKey: true, bubbles: true, cancelable: true }));
+  });
+  assert.equal(docContainer.querySelectorAll('[data-block-id][data-block-selected="true"]').length, 0);
+  assert.equal(docTextarea.selectionStart, 0);
+  assert.equal(docTextarea.selectionEnd, docTextarea.value.length);
+  await act(async () => {
     docTextarea.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'a', code: 'KeyA', ctrlKey: true, bubbles: true, cancelable: true }));
   });
   assert.equal(docContainer.querySelectorAll('[data-block-id][data-block-selected="true"]').length, 3);
@@ -5225,7 +5256,7 @@ test('QuickActionMenu creates templates inside the currently active workspace ta
   }
 });
 
-test('mind map quick action displays three templates and saves an editable meeting map in the active workspace', async () => {
+test('mind map quick action opens editor directly with one parent and three placeholder child nodes in active workspace', async () => {
   for (const useNewSidebar of [false, true]) {
     layoutConfig.useSidebar2 = useNewSidebar;
     const space = useNewSidebar ? 'company' : 'personal';
@@ -5236,37 +5267,31 @@ test('mind map quick action displays three templates and saves an editable meeti
       await click(document.querySelector('aside button[title="Thao tác nhanh khác"]'));
       const menu = document.querySelector('#quick-action-dialog')!;
       await click(button('Sơ đồ tư duy', menu));
-      assert.equal(window.location.pathname, `${workspacePath}/mind-maps`);
-      assert.equal(getStoredDocuments().length, initialCount);
       assert.equal(document.querySelector('#quick-action-dialog'), null);
-      const cards = Array.from(document.querySelectorAll('main article'));
-      assert.deepEqual(cards.map(card => card.querySelector('h2')?.textContent), ['Cuộc họp tổng quan', 'Quyết định & hành động', 'Theo phòng ban']);
-      assert.deepEqual(cards.map(card => card.querySelectorAll('.mind-map-card').length), [6, 7, 10]);
-      assert.equal(heading(), 'Tạo sơ đồ tư duy từ mẫu');
-      const category = document.querySelector('[aria-label="Chủ đề mẫu sơ đồ tư duy"]')!;
-      await click(button('Phòng ban', category));
-      assert.equal(document.querySelectorAll('main article').length, 1);
-      assert.equal(document.querySelector('main article h2')?.textContent, 'Theo phòng ban');
-      await click(button('Tất cả', category));
-      const search = document.querySelector<HTMLInputElement>('main input[aria-label="Tìm mẫu sơ đồ tư duy"]')!;
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(search, useNewSidebar ? 'theo phong ban' : 'cuoc hop tong quan');
-        search.dispatchEvent(new window.Event('input', { bubbles: true }));
-      });
-      assert.equal(document.querySelectorAll('main article').length, 1);
-      const selected = document.querySelector('main article')!;
-      assert.equal(selected.querySelector('h2')?.textContent, useNewSidebar ? 'Theo phòng ban' : 'Cuộc họp tổng quan');
-      await click(button('Sử dụng mẫu', selected));
       const path = window.location.pathname;
+      assert.match(path, /^\/documents\//);
+      assert.equal(getStoredDocuments().length, initialCount + 1);
       const docId = path.split('/').pop()!;
       const doc = getStoredDocuments().find(item => item.id === docId)!;
       assert.equal(doc.space, space);
       assert.equal(doc.type, 'meeting');
       assert.equal(doc.blocks[0].type, 'mind_map');
+      const rootNode = doc.blocks[0].properties?.mindMap!;
+      assert.equal(rootNode.label, '');
+      assert.equal(rootNode.placeholder, 'Chủ đề chính');
+      assert.equal(rootNode.children.length, 3);
+      assert.deepEqual(rootNode.children.map(c => ({ label: c.label, placeholder: c.placeholder })), [
+        { label: '', placeholder: 'Nhánh 1' },
+        { label: '', placeholder: 'Nhánh 2' },
+        { label: '', placeholder: 'Nhánh 3' },
+      ]);
       const diagram = document.querySelector('[data-mind-map]')!;
-      assert.equal(diagram.querySelectorAll('textarea').length, diagram.querySelectorAll('[data-mind-map-node]').length);
+      assert.equal(diagram.querySelectorAll('[data-mind-map-node]').length, 4);
+      assert.equal(diagram.querySelectorAll('textarea').length, 4);
+      assert(Array.from(diagram.querySelectorAll('textarea')).every(field => field.value === ''));
       assert.equal(diagram.querySelector('input'), null);
-      const topic = diagram.querySelector<HTMLTextAreaElement>('textarea[aria-label="Chủ đề cuộc họp"]')!;
+      const topic = diagram.querySelector<HTMLTextAreaElement>('textarea[aria-label="Chủ đề chính"]')!;
+      assert.equal(topic.placeholder, 'Chủ đề chính');
       const content = 'Họp triển khai\nChốt kế hoạch\nPhân công đầu việc';
       await act(async () => {
         Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(topic, content);
@@ -5282,19 +5307,16 @@ test('mind map quick action displays three templates and saves an editable meeti
       assert.equal(saved.type, 'mind_map');
       assert.equal(saved.properties?.mindMap?.label, content);
       assert.equal(saved.properties?.mindMap?.note, undefined);
-      assert(saved.properties?.mindMap?.children.some(child => child.label === 'Nhánh mới'));
+      assert(saved.properties?.mindMap?.children.some(child => child.label === '' && child.placeholder === 'Nhánh mới'));
       assert(saved.content.includes('Phân công đầu việc'));
       if (space === 'company') {
         assert(document.querySelector('[data-mind-map]')?.textContent?.includes('Họp triển khai'));
         await click(document.querySelector('button[aria-label="Chỉnh sửa tài liệu"]'));
       }
-      assert.equal(document.querySelector<HTMLTextAreaElement>('[aria-label="Chủ đề cuộc họp"]')?.value, content);
-      if (!useNewSidebar) {
-        await mount(`${workspacePath}/mind-maps`);
-        const decisionTemplate = document.querySelector('main article[aria-labelledby="mind-map-decisions-title"]')!;
-        await click(button('Sử dụng mẫu', decisionTemplate));
-        assert(document.querySelector('[data-mind-map="decisions-actions"] textarea[aria-label="Nội dung Thời hạn"]'));
-      }
+      assert.equal(document.querySelector<HTMLTextAreaElement>('[aria-label="Chủ đề chính"]')?.value, content);
+      const addedField = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Nội dung Nhánh mới"]')!;
+      assert.equal(addedField.value, '');
+      assert.equal(addedField.placeholder, 'Nhánh mới');
     } finally {
       layoutConfig.useSidebar2 = false;
     }
@@ -5503,7 +5525,12 @@ test('editor selects and copies blocks inside a drag rectangle and clears select
   assert.equal(document.activeElement, container);
   assert(blocks.every(block => block.dataset.blockSelected === 'true'));
   const formatMenu = () => document.querySelector('[aria-label="Định dạng văn bản"]');
-  assert(formatMenu(), 'Completing a multi-block drag must open the formatting dialog');
+  assert.equal(formatMenu(), null, 'Completing a multi-block drag must not auto-open the formatting dialog');
+  await act(async () => {
+    blocks[0].dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 2, clientX: 120, clientY: 140 }));
+    blocks[0].dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 140 }));
+  });
+  assert(formatMenu(), 'Right-clicking selected blocks must open the formatting dialog');
   const bold = formatMenu()!.querySelector('[aria-label="Đậm"]')!;
   await mouse(bold, 'mousedown', 180, 220);
   await mouse(bold, 'mouseup', 180, 220);
@@ -5525,7 +5552,12 @@ test('editor selects and copies blocks inside a drag rectangle and clears select
   await mouse(first, 'mousedown', 160, 120);
   await mouse(second, 'mousemove', 200, 175);
   await mouse(second, 'mouseup', 200, 175);
-  assert(formatMenu(), 'Dragging across text lines must open the formatting dialog');
+  assert.equal(formatMenu(), null, 'Dragging across text lines must not auto-open the formatting dialog');
+  await act(async () => {
+    second.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, button: 2, clientX: 200, clientY: 175 }));
+    second.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 175 }));
+  });
+  assert(formatMenu(), 'Right-clicking dragged multi-block selection must open the formatting dialog');
   await mouse(second, 'mousedown', 200, 175);
   await mouse(second, 'mouseup', 200, 175);
   assert.equal(formatMenu(), null);
@@ -5999,32 +6031,33 @@ test('header settings button navigates to /settings and configures company docum
 
   assert.equal(button('Mở Tài liệu công ty'), undefined);
 
-  // 2. Default manual mode: creating a new company doc shows manual save banner, policy badge, and Save/Cancel actions
+  // 2. Default manual mode: creating a new company doc shows Save/Cancel actions (no banner or policy pill)
   await click(document.querySelector('button[aria-label="Quay lại"]'));
   assert.equal(window.location.pathname, '/company');
   await act(async () => {
     window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'n', ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
   });
   assert.equal(document.querySelector('[data-company-save-policy]'), null);
+  assert.equal(document.querySelector('[data-company-save-banner]'), null);
   assert.equal(document.querySelector('[data-doc-mode="view"]'), null);
-  assert.equal(document.querySelector('[data-company-save-banner="manual"]')?.textContent?.includes('Lưu thủ công'), true);
   assert.equal(document.querySelector('[data-doc-mode="edit"]')?.textContent?.trim(), 'Đang chỉnh sửa');
   assert(document.querySelector('button[aria-label="Lưu thay đổi"]'));
 
-  // 3. Click banner link "Thiết lập cách lưu" to go back to /settings, switch company save mode to Auto-save
-  await click(button('Thiết lập cách lưu', document.querySelector('[data-company-save-banner="manual"]')!));
+  // 3. Open /settings via header settings button (saving clean doc or navigating), switch company save mode to Auto-save
+  await click(document.querySelector('button[aria-label="Lưu thay đổi"]'));
+  await click(document.querySelector('button[aria-label="Thiết lập"]'));
   assert.equal(window.location.pathname, '/settings');
   await click(document.querySelector('[data-save-mode-option="auto"]'));
   assert.equal(document.querySelector('[data-save-mode-option="auto"]')?.getAttribute('aria-checked'), 'true');
   assert.equal(document.querySelector('[data-new-doc-mode="edit"]'), null);
 
-  // 4. Create a new company doc in Auto-save mode -> editable immediately, shows Đã lưu status + banner (no policy pill)
+  // 4. Create a new company doc in Auto-save mode -> editable immediately, shows Đã lưu status (no banner or policy pill)
   await click(document.querySelector('button[aria-label="Quay lại"]'));
   await act(async () => {
     window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'n', ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
   });
   assert.equal(document.querySelector('[data-company-save-policy]'), null);
-  assert.equal(document.querySelector('[data-company-save-banner="auto"]')?.textContent?.includes('Tự động lưu'), true);
+  assert.equal(document.querySelector('[data-company-save-banner]'), null);
   assert.equal(document.querySelector('[data-save-status="saved"]')?.textContent?.trim(), 'Đã lưu');
   assert.equal(document.querySelector('button[aria-label="Chỉnh sửa tài liệu"]'), null);
 
@@ -6049,6 +6082,159 @@ test('header settings button navigates to /settings and configures company docum
     window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'n', ctrlKey: true, altKey: true, bubbles: true, cancelable: true }));
   });
   assert.equal(document.querySelector('[data-doc-mode="edit"]')?.textContent?.trim(), 'Đang chỉnh sửa');
-  assert.equal(document.querySelector('[data-company-save-banner="manual"]')?.textContent?.includes('Lưu thủ công'), true);
+  assert.equal(document.querySelector('[data-company-save-banner]'), null);
   assert(document.querySelector('button[aria-label="Lưu thay đổi"]'));
+});
+
+test('document editor renders Nội dung / Công việc / Tài liệu đính kèm tabs, right-click menu creates tasks, and attachments tab lists files', async () => {
+  await mount('/documents/doc_company_briefing_minutes');
+
+  // 1. Verify all 3 section tabs appear and "Nội dung" is active by default
+  const contentTab = () => document.querySelector<HTMLButtonElement>('[data-doc-section-tab="content"]')!;
+  const tasksTab = () => document.querySelector<HTMLButtonElement>('[data-doc-section-tab="tasks"]')!;
+  const attachmentsTab = () => document.querySelector<HTMLButtonElement>('[data-doc-section-tab="attachments"]')!;
+  assert(contentTab() && tasksTab() && attachmentsTab());
+  assert.equal(contentTab().getAttribute('aria-selected'), 'true');
+  assert.equal(tasksTab().getAttribute('aria-selected'), 'false');
+  // Briefing sample already has 8 images so attachments tab reflects count 8
+  assert.equal(document.querySelector('[data-doc-attachments-count]')?.textContent?.trim(), '8');
+
+  // 2. Right-click or select text on "Nội dung" -> opens EditTextDialog with "Tạo công việc" & "Sao chép" inside it
+  const firstBlock = document.querySelector<HTMLElement>('[data-block-id]')!;
+  await act(async () => {
+    firstBlock.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
+  });
+  assert.equal(document.querySelector('[data-editor-context-menu]'), null);
+  const editDialog = document.querySelector('[role="dialog"][aria-label="Định dạng văn bản"]')!;
+  assert(editDialog, 'Right-click must open EditTextDialog');
+  assert(editDialog.textContent?.includes('Tạo công việc'));
+  assert(editDialog.textContent?.includes('Sao chép'));
+
+  // 3. Click "Tạo công việc" inside EditTextDialog -> opens task creation dialog with prefilled title & yellow Nguồn box
+  await click(Array.from(editDialog.querySelectorAll('button')).find(btn => btn.textContent?.includes('Tạo công việc')));
+  const modal = () => document.querySelector<HTMLElement>('[role="dialog"][data-task-modal]')!;
+  assert(modal());
+  const taskTitleInput = modal().querySelector<HTMLInputElement>('input[aria-label="Tên công việc"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(taskTitleInput, 'Thiết kế tính năng đính kèm tài liệu');
+    taskTitleInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  const descInput = modal().querySelector<HTMLTextAreaElement>('textarea[aria-label="Mô tả công việc"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(descInput, 'Kiểm tra luồng tải tệp đính kèm');
+    descInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  assert(modal().querySelector('[data-task-source-box]')?.textContent?.includes('Nguồn:'));
+
+  // Select assignee
+  await click(modal().querySelector('button[aria-label="Chọn người thực hiện"]'));
+  await click(Array.from(modal().querySelectorAll('button')).find(btn => btn.textContent?.includes('Việt Cường')));
+
+  // Select deadline via calendar popover
+  await click(modal().querySelector('button[aria-label="Chọn hạn hoàn thành"]'));
+  const calPopover = modal().querySelector('[data-task-deadline-popover]')!;
+  assert(calPopover);
+  const firstDateBtn = calPopover.querySelector<HTMLButtonElement>('[data-calendar-date]')!;
+  await click(firstDateBtn);
+  await click(button('Lưu', calPopover));
+
+  // Save task
+  await click(button('Lưu', modal()));
+  assert.equal(document.querySelector('[data-task-modal]'), null);
+  assert.equal(document.querySelector('[data-doc-tasks-count]')?.textContent?.trim(), '1');
+
+  // 4. Switch to "Công việc" tab -> renders full-width Công việc liên quan table with all expected columns and saved task
+  await click(tasksTab());
+  assert.equal(tasksTab().getAttribute('aria-selected'), 'true');
+  const tasksView = document.querySelector('[data-doc-tasks-tab]')!;
+  assert.equal(tasksView.querySelector('.max-w-6xl'), null, 'Công việc liên quan tab must span full width');
+  assert.deepEqual(
+    Array.from(tasksView.querySelectorAll('thead th'), th => th.textContent?.trim()),
+    ['STT', 'Tên công việc', 'Mô tả', 'Tình trạng công việc', 'Hạn hoàn thành', 'Người thực hiện'],
+  );
+  assert(tasksView.textContent?.includes('Công việc liên quan'));
+  assert(tasksView.textContent?.includes('Thiết kế tính năng đính kèm tài liệu'));
+  assert(tasksView.textContent?.includes('Việt Cường'));
+  assert(tasksView.textContent?.includes('Đang thực hiện'));
+
+  // 5. Switch to "Tài liệu đính kèm" tab -> lists attachments cleanly with "Tải xuống tất cả" and opens preview dialog on click
+  await click(attachmentsTab());
+  assert.equal(attachmentsTab().getAttribute('aria-selected'), 'true');
+  const attachmentsView = document.querySelector('[data-doc-attachments-tab]')!;
+  assert(button('Tải xuống tất cả', attachmentsView));
+  const rows = attachmentsView.querySelectorAll('[data-attachment-row]');
+  assert.equal(rows.length, 8);
+  assert(rows[0].querySelector('button[aria-label^="Tải xuống "]'), 'Each attachment row must expose a hover download action');
+  assert.equal(rows[0].querySelector('button[aria-label^="Xóa "]'), null, 'Attachment rows must not show a delete action');
+  await click(rows[0].querySelector('button')!);
+  const previewDialog = document.querySelector('[data-attachment-preview-dialog]')!;
+  assert(previewDialog, 'Clicking an attachment item must open the preview dialog');
+  assert(previewDialog.textContent?.includes('Dung lượng:'));
+  assert(button('Tải xuống', previewDialog));
+  assert(previewDialog.querySelector('img'));
+  await click(previewDialog.querySelector('button[aria-label="Đóng xem trước tài liệu đính kèm"]'));
+  assert.equal(document.querySelector('[data-attachment-preview-dialog]'), null);
+});
+
+test('sidebar renders GẦN ĐÂY and TÀI LIỆU ĐƯỢC CHIA SẺ tabs opening filterable recent and shared pages', async () => {
+  const prevSidebar2 = layoutConfig.useSidebar2;
+  layoutConfig.useSidebar2 = true;
+  try {
+    await mount('/private');
+    const sidebar = document.querySelector('aside')!;
+    const recentBtn = button('GẦN ĐÂY', sidebar);
+    const sharedBtn = button('TÀI LIỆU ĐƯỢC CHIA SẺ', sidebar);
+    assert(recentBtn && sharedBtn, 'Sidebar2 must expose GẦN ĐÂY and TÀI LIỆU ĐƯỢC CHIA SẺ');
+
+    // 1. Open GẦN ĐÂY -> /recent
+    await click(recentBtn);
+    assert.equal(window.location.pathname, '/recent');
+    const recentPage = document.querySelector('[data-workspace-doc-list="recent"]')!;
+    assert(recentPage, 'Recent page should render WorkspaceDocumentListView');
+    assert(recentPage.textContent?.includes('Tên tài liệu'));
+    assert(recentPage.textContent?.includes('Loại'));
+    assert(recentPage.textContent?.includes('Vị trí'));
+    assert(recentPage.textContent?.includes('Người tạo'));
+    assert(recentPage.textContent?.includes('Cập nhật'));
+    assert(recentPage.textContent?.includes('Chỉ hiển thị nội dung bạn có quyền truy cập.'));
+    const totalRecent = recentPage.querySelectorAll('[data-doc-list-row]').length;
+    assert(totalRecent > 3);
+    assert(recentPage.querySelector('[data-doc-list-count]')?.textContent?.includes(`${totalRecent} tài liệu`));
+
+    // Filter by "Ghi chép của tôi"
+    await click(button('Loại tài liệu', recentPage));
+    await click(button('Ghi chép của tôi', recentPage));
+    const personalCount = recentPage.querySelectorAll('[data-doc-list-row]').length;
+    assert(personalCount > 0 && personalCount < totalRecent);
+
+    // Switch to Grid view
+    await click(recentPage.querySelector('button[aria-label="Dạng lưới"]'));
+    assert.equal(recentPage.querySelectorAll('[data-doc-list-card]').length, personalCount);
+
+    // 2. Open TÀI LIỆU ĐƯỢC CHIA SẺ -> /shared-with-me
+    await click(button('TÀI LIỆU ĐƯỢC CHIA SẺ', document.querySelector('aside')!));
+    assert.equal(window.location.pathname, '/shared-with-me');
+    const sharedPage = document.querySelector('[data-workspace-doc-list="shared-documents"]')!;
+    assert(sharedPage);
+    assert(sharedPage.textContent?.includes('Tài liệu công ty'));
+    assert(sharedPage.textContent?.includes('Chỉ hiển thị nội dung bạn có quyền truy cập.'));
+    assert(sharedPage.querySelectorAll('[data-doc-list-row]').length > 0);
+
+    // 3. Multitab bar persists when navigating to a folder (or recent/shared) from sidebar
+    await mount('/documents/doc_personal_production_meeting');
+    await mount('/documents/doc_personal_meeting_minutes');
+    const tabBar = () => document.querySelector('[data-doc-tab-bar]');
+    assert.equal(tabBar()!.querySelectorAll('[role="tab"]').length, 2);
+
+    await click(document.querySelector('aside [data-folder-id="fld_work"] span[role="button"]'));
+    assert.equal(window.location.pathname, '/folders/fld_work');
+    assert(tabBar(), 'Multitab bar must remain visible when opening a folder from sidebar');
+    assert.equal(tabBar()!.querySelectorAll('[role="tab"]').length, 2);
+
+    // Clicking a tab restores that document immediately
+    await click(tabBar()!.querySelector('[data-doc-tab="doc_personal_production_meeting"] button[role="tab"]'));
+    assert.equal(window.location.pathname, '/documents/doc_personal_production_meeting');
+  } finally {
+    layoutConfig.useSidebar2 = prevSidebar2;
+  }
 });

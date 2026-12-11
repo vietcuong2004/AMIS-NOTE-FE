@@ -94,7 +94,7 @@ function StaticMindMap({ root }: { root: MindMapNode }) {
   const renderNode = (node: MindMapNode, parentId?: string): React.ReactNode => (
     <div className="mind-map-node">
       <div className="mind-map-card" data-preview-node={node.id} data-preview-parent={parentId} style={mindMapCardStyle(node, !parentId)}>
-        <span className="mind-map-text">{mindMapNodeText(node)}</span>
+        <span className="mind-map-text">{mindMapNodeText(node) || (node.placeholder ? <span className="opacity-55">{node.placeholder}</span> : null)}</span>
       </div>
       {node.children.length > 0 && <ul className="mind-map-children">
         {node.children.map(child => <li key={child.id}>{renderNode(child, node.id)}</li>)}
@@ -192,7 +192,7 @@ function MindMapBoard({ root, fullscreen, onChange }: Omit<MindMapProps, 'previe
         const isRoot = !parentId;
         const visiblePosition = positions.get(node.id)!.position;
         const text = mindMapNodeText(node);
-        const name = node.label.split('\n')[0] || 'nhánh';
+        const name = node.label.split('\n')[0] || node.placeholder || 'nhánh';
         return <div key={node.id} className="mind-map-board-node" data-mind-map-node={node.id}
           data-map-root={isRoot || undefined} data-dragging={dragged?.id === node.id || undefined}
           data-resizing={resizing?.id === node.id || undefined} data-movable={!!onChange || undefined}
@@ -237,9 +237,9 @@ function MindMapBoard({ root, fullscreen, onChange }: Omit<MindMapProps, 'previe
           onDragStart={event => event.preventDefault()}
           style={{ left: visiblePosition.x, top: visiblePosition.y, width }}>
           <div className="mind-map-card" style={{ ...mindMapCardStyle(node, isRoot), minHeight: resizing?.id === node.id ? resizing.size.height : node.size?.height }}>
-            {onChange ? <div className="mind-map-textbox" data-content={text}>
-              <textarea value={text} rows={1} placeholder="Nhập nội dung…"
-                aria-label={isRoot ? 'Chủ đề cuộc họp' : `Nội dung ${name}`}
+            {onChange ? <div className="mind-map-textbox" data-content={text || node.placeholder || ''}>
+              <textarea value={text} rows={1} placeholder={node.placeholder ?? 'Nhập nội dung…'}
+                aria-label={isRoot ? (node.placeholder || 'Chủ đề cuộc họp') : `Nội dung ${name}`}
                 onKeyDown={event => {
                   const direction = directions[event.key];
                   if (!event.altKey || !direction) return;
@@ -251,12 +251,12 @@ function MindMapBoard({ root, fullscreen, onChange }: Omit<MindMapProps, 'previe
                   const label = event.currentTarget.value;
                   update(node.id, current => ({ ...current, label, note: undefined }));
                 }} className="mind-map-text" />
-            </div> : <div className="mind-map-text">{text}</div>}
+            </div> : <div className="mind-map-text">{text || (node.placeholder ? <span className="opacity-55">{node.placeholder}</span> : null)}</div>}
           </div>
           {onChange && <><div className="mind-map-node-actions">
             <button type="button" aria-label={`Thêm nhánh con vào ${name}`} title="Thêm nhánh con"
               onClick={() => {
-                const child = { id: crypto.randomUUID(), label: 'Nhánh mới', children: [] };
+                const child = { id: crypto.randomUUID(), label: '', placeholder: 'Nhánh mới', children: [] };
                 update(node.id, current => ({ ...current, children: [...current.children, child] }));
               }}><Plus aria-hidden="true" className="h-4 w-4" /></button>
             <button type="button" aria-label={`Xóa node ${name}`} title={isRoot && !node.children.length ? 'Sơ đồ cần ít nhất một node' : 'Xóa node'}

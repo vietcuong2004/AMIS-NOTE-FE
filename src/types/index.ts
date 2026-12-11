@@ -132,6 +132,7 @@ export interface MindMapNodeAppearance {
 export interface MindMapNode {
   id: string;
   label: string;
+  placeholder?: string;
   note?: string;
   position?: { x: number; y: number };
   size?: { width: number; height: number };
@@ -278,11 +279,10 @@ export interface User {
 
 export type ViewState =
   | { type: 'space_root'; space: SpaceType }
-  | { type: 'mind_maps'; space: SpaceType }
-  | { type: 'excel_templates'; space: SpaceType; folderId?: string }
   | { type: 'private' }
   | { type: 'company' }
   | { type: 'shared' }
+  | { type: 'shared_documents' }
   | { type: 'not_found'; path: string }
   | { type: 'document'; documentId: string }
   | { type: 'recent' }

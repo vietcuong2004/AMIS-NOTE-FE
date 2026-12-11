@@ -15,6 +15,7 @@ import {
   AlignJustify,
   ChevronDown,
   MessageSquare,
+  CheckSquare,
 } from 'lucide-react';
 import { BlockProperties, BlockType } from '@/types';
 
@@ -37,6 +38,8 @@ export interface EditTextDialogProps {
   formatting?: BlockProperties;
   onFormat?: (patch: Partial<BlockProperties>) => void;
   onCopyLink?: () => void;
+  onCopyText?: (text: string) => void;
+  onCreateTask?: (text: string) => void;
   onDuplicate?: () => void;
   onMoveTo?: () => void;
   onDelete?: () => void;
@@ -97,6 +100,8 @@ export const EditTextDialog: React.FC<EditTextDialogProps> = ({
   onApplyColor,
   formatting = {},
   onFormat,
+  onCopyText,
+  onCreateTask,
   onDuplicate,
   onDelete,
   onComment,
@@ -265,9 +270,43 @@ export const EditTextDialog: React.FC<EditTextDialogProps> = ({
           </select>
         </div>}
         {onComment && <button type="button" aria-label="Thêm nhận xét" title="Thêm nhận xét" onMouseDown={event => event.preventDefault()}
-          onClick={() => { onComment(selectedText); onClose(); }} className="flex items-center gap-2 border-b border-[var(--ui-border)] px-3 py-2 text-left text-sm text-[var(--ui-accent)] hover:bg-blue-500/10">
+          onClick={() => { onComment(selectedText); onClose(); }} className="flex items-center gap-2 border-b border-[var(--ui-border)] px-3 py-2 text-left text-sm text-[var(--ui-accent)] hover:bg-blue-500/10 cursor-pointer">
           <MessageSquare aria-hidden="true" className="size-4" />Thêm nhận xét
         </button>}
+        {commentsOnly && (onCreateTask || onCopyText) && (
+          <div className="p-2 space-y-1">
+            {onCreateTask && (
+              <button
+                type="button"
+                aria-label="Tạo công việc"
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => {
+                  onCreateTask(selectedText);
+                  onClose();
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-[#1f59b6] hover:bg-blue-50/70 transition-colors cursor-pointer font-medium"
+              >
+                <CheckSquare className="w-4 h-4 shrink-0 text-[#1f59b6] stroke-[1.75]" />
+                <span>Tạo công việc</span>
+              </button>
+            )}
+            {onCopyText && (
+              <button
+                type="button"
+                aria-label="Sao chép"
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => {
+                  onCopyText(selectedText);
+                  onClose();
+                }}
+                className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-[var(--ui-text)] hover:bg-[var(--ui-hover)] transition-colors cursor-pointer"
+              >
+                <Copy className="w-4 h-4 shrink-0 text-[var(--ui-text)] stroke-[1.75]" />
+                <span>Sao chép</span>
+              </button>
+            )}
+          </div>
+        )}
         {/* 2. Menu 1 Actions list */}
         {!commentsOnly && <div className="flex-1 overflow-y-auto divide-y divide-[var(--ui-border)]">
           {/* Section 1: Text category */}
@@ -313,13 +352,32 @@ export const EditTextDialog: React.FC<EditTextDialogProps> = ({
 
           {/* Section 2: Actions with shortcuts */}
           <div className="p-2 space-y-1">
-
+              {onCreateTask && (
+                <button
+                  type="button"
+                  aria-label="Tạo công việc"
+                  onMouseEnter={() => setActiveSubmenu(null)}
+                  onMouseDown={event => event.preventDefault()}
+                  onClick={() => {
+                    onCreateTask(selectedText);
+                    onClose();
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-blue-50/70 text-left text-[#1f59b6] font-medium transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <CheckSquare className="w-4 h-4 text-[#1f59b6] stroke-[1.75]" />
+                    <span>Tạo công việc</span>
+                  </div>
+                </button>
+              )}
 
               <button
                 type="button"
                 onMouseEnter={() => setActiveSubmenu(null)}
+                onMouseDown={event => event.preventDefault()}
                 onClick={() => {
-                  onDuplicate?.();
+                  if (onCopyText) onCopyText(selectedText);
+                  else onDuplicate?.();
                   onClose();
                 }}
                 className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-[var(--ui-hover)] text-left transition-colors cursor-pointer"
@@ -328,7 +386,7 @@ export const EditTextDialog: React.FC<EditTextDialogProps> = ({
                   <Copy className="w-4 h-4 text-[var(--ui-text)] stroke-[1.75]" />
                   <span>Sao chép</span>
                 </div>
-                <span className="text-[10px] text-[var(--ui-tertiary)] font-mono">Ctrl+D</span>
+                <span className="text-[10px] text-[var(--ui-tertiary)] font-mono">Ctrl+C</span>
               </button>
 
 

@@ -243,6 +243,11 @@
   outline: none;
 }
 
+.mind-map-textbox textarea::placeholder {
+  color: var(--node-text);
+  opacity: 0.55;
+}
+
 .mind-map-inspector-shell {
   position: relative;
   flex: 0 0 clamp(17rem, 30%, 24rem);

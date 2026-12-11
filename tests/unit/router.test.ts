@@ -6,8 +6,6 @@ import { documentUrl, pathForView, viewForLocation } from '@/app/router/routes';
 
 const pages: [ViewState, string][] = [
   [{ type: 'space_root', space: 'personal' }, '/private'], [{ type: 'space_root', space: 'company' }, '/company'],
-  [{ type: 'mind_maps', space: 'personal' }, '/private/mind-maps'], [{ type: 'mind_maps', space: 'company' }, '/company/mind-maps'],
-  [{ type: 'excel_templates', space: 'personal' }, '/private/excel-templates'], [{ type: 'excel_templates', space: 'company' }, '/company/excel-templates'],
   [{ type: 'private' }, '/library/private'], [{ type: 'company' }, '/library/company'],
   [{ type: 'templates' }, '/templates'], [{ type: 'template_editor', templateId: 'tpl_custom_1' }, '/templates/tpl_custom_1'],
   [{ type: 'settings' }, '/settings'],
@@ -18,15 +16,10 @@ const pages: [ViewState, string][] = [
   [{ type: 'unclassified', space: 'company' }, '/library/company/unclassified'],
   [{ type: 'trash' }, '/trash'], [{ type: 'meeting_notes' }, '/library/recents'],
   [{ type: 'shared' }, '/library/shared'],
+  [{ type: 'shared_documents' }, '/shared-with-me'],
   [{ type: 'document', documentId: 'doc_01' }, '/documents/doc_01'],
   [{ type: 'folder', folderId: 'fld_01' }, '/folders/fld_01'],
 ];
-
-test('Excel template routing retains its folder context', () => {
-  const view = { type: 'excel_templates', space: 'company', folderId: 'folder & sales' } as const;
-  assert.equal(pathForView(view), '/company/excel-templates?folder=folder%20%26%20sales');
-  assert.deepEqual(viewForLocation(pathForView(view)), view);
-});
 
 // EventTarget + URL-backed History adapter exercises the exact production router.
 class TestBrowser extends EventTarget {
@@ -125,7 +118,7 @@ test('home, old shared links and aliases use replaceState instead of extra histo
 });
 
 test('invalid paths and malformed encodings show not-found without hiding the address', () => {
-  for (const path of ['/unknown', '/library/private/missing', '/documents', '/folders/%E0%A4%A']) {
+  for (const path of ['/unknown', '/library/private/missing', '/private/mind-maps', '/company/mind-maps', '/private/excel-templates', '/company/excel-templates', '/documents', '/folders/%E0%A4%A']) {
     const tab = new TestBrowser(path); const router = tab.router(); router.canonicalize();
     assert.equal(viewForLocation(router.getSnapshot()).type, 'not_found');
     assert.equal(router.getSnapshot(), path);

@@ -335,7 +335,7 @@ export function SpreadsheetGrid({
             onActiveCell?.(coordinate);
             setCellMenu({ coordinate, row: rowIndex, column, x: event.clientX, y: event.clientY });
           } : undefined}
-          data-sheet-highlight={selectedRow === rowIndex ? 'row' : selectedColumn === column ? 'column' : undefined} className={`relative ${cellWrapClass} ${cellStackClass} ${rowIndex === 0
+          data-sheet-highlight={selectedRow === rowIndex ? 'row' : selectedColumn === column ? 'column' : undefined} className={`relative ${cellWrapClass} ${cellStackClass} ${rowIndex === 0 && sheet.headers.some(Boolean)
           ? 'bg-green-100 text-left font-semibold text-green-950' : 'text-[var(--ui-text)]'}`}>
           {onChange ? <>
             {cellControl?.type === 'checkbox'

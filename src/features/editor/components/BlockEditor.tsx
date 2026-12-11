@@ -2,6 +2,19 @@ import { TemplateSuggestions } from '@/features/templates/components/TemplateSug
 import { SaveAsTemplateModal } from '@/features/templates/components/SaveAsTemplateModal';
 import { findNoteTemplateById, useNoteTemplates } from '@/features/templates/utils/templateStore';
 import { useSaveSettings } from '@/features/settings/utils/saveSettingsStore';
+import {
+  createDocumentTask,
+  deleteDocumentTask,
+  DocumentTask,
+  updateDocumentTask,
+  useDocumentTasks,
+} from '@/features/tasks/utils/documentTasksStore';
+import { DocumentTaskDraft, DocumentTaskModal } from '@/features/tasks/components/DocumentTaskModal';
+import { DocumentTasksTab } from '@/features/tasks/components/DocumentTasksTab';
+import {
+  DocumentAttachmentsTab,
+  extractDocumentAttachments,
+} from '@/features/documents/components/DocumentAttachmentsTab';
 import { formatDateTime } from '@/utils/dateTime';
 import { commandForShortcut } from '../constants/slashCommands';
 import { recordSlashCommand } from '../utils/slashHistory';
@@ -33,7 +46,6 @@ import {
   Check,
   Loader2,
   AlertCircle,
-  Info,
 } from 'lucide-react';
 import { Block, BlockProperties, BlockType, Document, EmployeeGroup, Folder, GroupAccess, ViewState } from '@/types';
 import { BlockItem } from './BlockItem';
@@ -44,7 +56,6 @@ import { SlashMenu } from './SlashMenu';
 import { EditTextDialog } from './EditTextDialog';
 import { ShareModal } from '@/features/sharing/components/ShareModal';
 import { DocumentActionMenu } from '@/features/documents/components/DocumentActionMenu';
-import { DocumentTabBar } from '@/features/documents/components/DocumentTabBar';
 import { UnsavedChangesDialog } from '@/features/documents/components/UnsavedChangesDialog';
 import { documentUrl } from '@/app/router/routes';
 import { getFolderAncestors } from '@/features/folders/utils/folders';
@@ -94,8 +105,6 @@ interface BlockEditorProps {
   manualSaveRef?: React.MutableRefObject<{ save: () => boolean; discard: () => void } | null>;
   autoFocusTitle?: boolean;
   onAutoFocusTitleHandled?: () => void;
-  isNewlyCreatedDocument?: boolean;
-  onDismissNewDocumentNotice?: () => void;
   isFullscreen?: boolean;
   onFullscreenChange?: (fullscreen: boolean) => void;
   templateMode?: {
@@ -125,8 +134,6 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
   manualSaveRef,
   autoFocusTitle = false,
   onAutoFocusTitleHandled,
-  isNewlyCreatedDocument = false,
-  onDismissNewDocumentNotice,
   isFullscreen: isFullscreenProp,
   onFullscreenChange,
   templateMode,
@@ -149,7 +156,12 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
       !['viewer', 'commenter'].includes(document.permission ?? 'owner') &&
       startInEditMode,
   );
-  const [dismissedNewDocBanner, setDismissedNewDocBanner] = useState(false);
+  const [activeSectionTab, setActiveSectionTab] = useState<'content' | 'tasks' | 'attachments'>('content');
+  const [taskModalState, setTaskModalState] = useState<{
+    isOpen: boolean;
+    draft?: DocumentTaskDraft;
+    editingTask?: DocumentTask | null;
+  }>({ isOpen: false });
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'error'>('saved');
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const startInEditModeHandledRef = useRef(onStartInEditModeHandled);
@@ -231,7 +243,7 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
 
   useEffect(() => {
     setExtraBottomSpace(0);
-    setDismissedNewDocBanner(false);
+    setActiveSectionTab('content');
     if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
     const docVersions = getDocumentVersions(document);
     setVersions(docVersions);
@@ -609,7 +621,6 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
     resetKey: doc.id,
     canEdit: !isReadOnly,
     isDisabled: slashState.isOpen,
-    onSelectionComplete: showBlockSelectionMenu,
     onToast,
     onFocusBlock: (blockId) => {
       setFocusCursorPosition('start');
@@ -895,92 +906,6 @@ export const BlockEditor: React.FC<BlockEditorProps> = ({
     setSlashState({ isOpen: false, blockId: null, query: '' });
   };
 
-function getTextareaSelectionCoords(
-  el: HTMLTextAreaElement | HTMLInputElement,
-  start: number,
-  end: number
-): { top: number; bottom: number; left: number } {
-  const rect = el.getBoundingClientRect();
-  if (typeof window === 'undefined' || !window.document) {
-    return { top: rect.top, bottom: rect.bottom, left: rect.left };
-  }
-
-  if (el instanceof HTMLInputElement) {
-    return { top: rect.top, bottom: rect.bottom, left: rect.left };
-  }
-
-  try {
-    const doc = window.document;
-    const style = window.getComputedStyle(el);
-    const mirror = doc.createElement('div');
-    const properties = [
-      'boxSizing',
-      'width',
-      'paddingTop',
-      'paddingBottom',
-      'paddingLeft',
-      'paddingRight',
-      'borderTopWidth',
-      'borderBottomWidth',
-      'borderLeftWidth',
-      'borderRightWidth',
-      'fontFamily',
-      'fontSize',
-      'fontWeight',
-      'fontStyle',
-      'letterSpacing',
-      'lineHeight',
-      'whiteSpace',
-      'wordWrap',
-      'wordBreak',
-    ];
-
-    properties.forEach((prop) => {
-      (mirror.style as any)[prop] = (style as any)[prop];
-    });
-
-    mirror.style.position = 'fixed';
-    mirror.style.top = '-9999px';
-    mirror.style.left = '-9999px';
-    mirror.style.visibility = 'hidden';
-    mirror.style.whiteSpace = 'pre-wrap';
-    mirror.style.wordWrap = 'break-word';
-
-    const textBefore = el.value.substring(0, start);
-    const selectedText = el.value.substring(start, end);
-
-    mirror.textContent = textBefore;
-
-    const span = doc.createElement('span');
-    span.textContent = selectedText || ' ';
-    mirror.appendChild(span);
-
-    doc.body.appendChild(mirror);
-
-    const spanRect = span.getBoundingClientRect();
-    const mirrorRect = mirror.getBoundingClientRect();
-
-    const topOffset = spanRect.top - mirrorRect.top;
-    const leftOffset = spanRect.left - mirrorRect.left;
-    const height = spanRect.height || 22;
-
-    doc.body.removeChild(mirror);
-
-    const scrollTop = el.scrollTop || 0;
-    const lineTop = rect.top + topOffset - scrollTop;
-    const lineBottom = lineTop + height;
-    const selLeft = rect.left + leftOffset;
-
-    if (lineBottom >= rect.top && lineBottom <= rect.bottom + 40) {
-      return { top: lineTop, bottom: lineBottom, left: selLeft };
-    }
-  } catch (_e) {
-    // fallback
-  }
-
-  return { top: rect.top, bottom: rect.bottom, left: rect.left };
-}
-
   // Text selection format dialog state
   const [editTextDialog, setEditTextDialog] = useState<{
     isOpen: boolean;
@@ -1011,22 +936,29 @@ function getTextareaSelectionCoords(
     if (editTextDialog.isBlockSelection && !selectedBlockIds.length) closeTextSelectionMenu();
   }, [editTextDialog.isBlockSelection, selectedBlockIds.length, closeTextSelectionMenu]);
 
-  function showBlockSelectionMenu(ids: string[]) {
+  function showBlockSelectionMenu(
+    ids: string[],
+    pointerPosition?: { top: number; left: number; selectionTop: number; selectionBottom: number },
+  ) {
     const selected = new Set(ids);
     const blocks = docRef.current.blocks.filter(block => selected.has(block.id) && block.type !== 'mind_map' && block.type !== 'spreadsheet');
     const text = blocksToPlainText(blocks);
     if (!text.trim() || !blocksContainerRef.current) return;
-    const elements = Array.from(blocksContainerRef.current.querySelectorAll<HTMLElement>('[data-block-id]'))
-      .filter(element => element.dataset.blockId && selected.has(element.dataset.blockId));
-    const first = elements[0]?.getBoundingClientRect();
-    const last = elements.at(-1)?.getBoundingClientRect();
-    if (!first || !last) return;
-    const bottom = Math.min(last.bottom, window.innerHeight - 16);
-    const top = first.top < 320 && window.innerHeight - bottom < 320 ? bottom : first.top;
+    let position = pointerPosition;
+    if (!position) {
+      const elements = Array.from(blocksContainerRef.current.querySelectorAll<HTMLElement>('[data-block-id]'))
+        .filter(element => element.dataset.blockId && selected.has(element.dataset.blockId));
+      const first = elements[0]?.getBoundingClientRect();
+      const last = elements.at(-1)?.getBoundingClientRect();
+      if (!first || !last) return;
+      const bottom = Math.min(last.bottom, window.innerHeight - 16);
+      const top = first.top < 320 && window.innerHeight - bottom < 320 ? bottom : first.top;
+      position = { top: bottom + 8, left: first.left, selectionTop: top, selectionBottom: bottom };
+    }
     setEditTextDialog({
       isOpen: true,
       isBlockSelection: true,
-      position: { top: bottom + 8, left: first.left, selectionTop: top, selectionBottom: bottom },
+      position,
       selectedText: text,
       blockId: null,
       blockType: blocks[0].type,
@@ -1034,66 +966,6 @@ function getTextareaSelectionCoords(
         ? [{ blockId: block.id, itemId: field.itemId, start: 0, end: field.text.length }] : [])),
     });
   }
-
-  const showTextSelectionMenu = (container: HTMLDivElement) => {
-    const active = container.ownerDocument.activeElement;
-    let text: string;
-    let coords: { top: number; bottom: number; left: number };
-    let formatElement: Element;
-    let blockElement: Element | null;
-    let commentAnchor: CommentRange[] | undefined;
-
-    if ((active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) && container.contains(active)) {
-      const { selectionStart: start, selectionEnd: end } = active;
-      if (start === null || end === null || end <= start || active.closest('[data-mind-map], [data-spreadsheet]')) {
-        closeTextSelectionMenu();
-        return;
-      }
-      text = active.value.slice(start, end);
-      coords = getTextareaSelectionCoords(active, start, end);
-      formatElement = active;
-      blockElement = active.closest('[data-block-id]');
-      const id = blockElement?.getAttribute('data-block-id');
-      const itemId = active.getAttribute('data-comment-item') ?? active.closest('[data-list-item]')?.getAttribute('data-list-item') ?? undefined;
-      if (id) {
-        const range = { blockId: id, itemId, start, end };
-        if (commentRangeText(doc.blocks.find(block => block.id === id), range) === text) commentAnchor = [range];
-      }
-    } else {
-      const selection = window.getSelection();
-      const range = selection && !selection.isCollapsed && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
-      if (!range || !container.contains(range.commonAncestorContainer)) {
-        closeTextSelectionMenu();
-        return;
-      }
-      const ancestor = range.commonAncestorContainer;
-      const element = ancestor.nodeType === Node.ELEMENT_NODE ? ancestor as Element : ancestor.parentElement ?? container;
-      if (element.closest('[data-mind-map], [data-spreadsheet]')) {
-        closeTextSelectionMenu();
-        return;
-      }
-      text = range.toString();
-      coords = range.getBoundingClientRect?.() ?? element.getBoundingClientRect();
-      formatElement = range.startContainer.parentElement ?? element;
-      blockElement = element.closest('[data-block-id]');
-    }
-
-    if (!text.trim()) {
-      closeTextSelectionMenu();
-      return;
-    }
-    const blockId = blockElement?.getAttribute('data-block-id') ?? null;
-    const block = doc.blocks.find(item => item.id === blockId);
-    setEditTextDialog({
-      isOpen: true,
-      position: { top: coords.bottom + 8, left: coords.left, selectionTop: coords.top, selectionBottom: coords.bottom },
-      selectedText: text,
-      blockId,
-      blockType: block?.type ?? 'paragraph',
-      commentAnchor,
-      fontSize: Number.parseFloat(window.getComputedStyle(formatElement).fontSize) || block?.properties?.fontSize || 14,
-    });
-  };
 
   const formatBlockIds = editTextDialog.isBlockSelection ? selectedBlockIdSet : new Set(editTextDialog.blockId ? [editTextDialog.blockId] : []);
   const updateFormatBlocks = (update: (block: Block) => Block) => {
@@ -1261,6 +1133,89 @@ function getTextareaSelectionCoords(
   const resolvedDirtyTabIds = isDirty && !dirtyDocumentIds.includes(doc.id)
     ? [...dirtyDocumentIds, doc.id]
     : dirtyDocumentIds;
+  const docTasks = useDocumentTasks(doc.id);
+  const docAttachments = React.useMemo(
+    () => extractDocumentAttachments(doc.blocks, docTasks),
+    [doc.blocks, docTasks],
+  );
+  const taskSourcePath = `${currentFolder ? `${currentFolder.name} / ` : ''}${doc.title || 'Không có tiêu đề'}`;
+
+  const handleEditorContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (isTemplateMode || historyOpen) return;
+    const target = event.target as HTMLElement | null;
+    if (!target || target.closest('[data-mind-map], [data-spreadsheet]')) return;
+    event.preventDefault();
+
+    const pointerPosition = {
+      top: event.clientY + 8,
+      left: event.clientX,
+      selectionTop: event.clientY - 24,
+      selectionBottom: event.clientY,
+    };
+
+    if (selectedBlockIds.length > 0) {
+      showBlockSelectionMenu(selectedBlockIds, pointerPosition);
+      return;
+    }
+
+    let selectedText = '';
+    let commentAnchor: CommentRange[] | undefined;
+    const blockElement = target.closest<HTMLElement>('[data-block-id]');
+    const blockId = blockElement?.dataset.blockId ?? null;
+    const block = blockId ? doc.blocks.find((item) => item.id === blockId) : undefined;
+    const activeEl = target.ownerDocument.activeElement;
+    const fieldEl = (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement)
+      ? target
+      : ((activeEl instanceof HTMLTextAreaElement || activeEl instanceof HTMLInputElement) && blockElement?.contains(activeEl)
+        ? activeEl
+        : null);
+
+    if (fieldEl) {
+      const start = fieldEl.selectionStart ?? 0;
+      const end = fieldEl.selectionEnd ?? 0;
+      const itemId = fieldEl.getAttribute('data-comment-item') ?? fieldEl.closest('[data-list-item]')?.getAttribute('data-list-item') ?? undefined;
+      if (end > start) {
+        selectedText = fieldEl.value.slice(start, end);
+        if (blockId && block) {
+          const range = { blockId, itemId, start, end };
+          if (commentRangeText(block, range) === selectedText) commentAnchor = [range];
+        }
+      } else if (!selectedText.trim() && itemId && block?.properties?.listItems) {
+        const listItem = block.properties.listItems.find((item) => item.id === itemId);
+        if (listItem?.content.trim()) {
+          selectedText = listItem.content.trim();
+          const range = { blockId: block.id, itemId, start: 0, end: listItem.content.length };
+          if (commentRangeText(block, range) === listItem.content) commentAnchor = [range];
+        }
+      }
+    }
+    if (!selectedText.trim()) {
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed) {
+        selectedText = selection.toString();
+      }
+    }
+    if (!selectedText.trim() && block) {
+      selectedText =
+        block.properties?.listItems?.map((item) => item.content).join('\n').trim() ||
+        block.content.trim();
+      if (blockId && selectedText) {
+        const range = { blockId, start: 0, end: block.content.length };
+        if (commentRangeText(block, range) === block.content) commentAnchor = [range];
+      }
+    }
+
+    const computedFontSize = Number.parseFloat(window.getComputedStyle(fieldEl ?? target).fontSize);
+    setEditTextDialog({
+      isOpen: true,
+      position: pointerPosition,
+      selectedText: selectedText.trim(),
+      blockId,
+      blockType: block?.type ?? 'paragraph',
+      commentAnchor,
+      fontSize: computedFontSize || block?.properties?.fontSize || 14,
+    });
+  };
 
   const renderSaveStatusBadge = () => {
     if (!isManualSaveSpace) {
@@ -1378,22 +1333,8 @@ function getTextareaSelectionCoords(
           </div>
         </div>
       ) : (
-      /* Top Document Header: Multi-Document Tab Bar on top, Breadcrumb + Actions Toolbar on same row below */
+      /* Top Document Header: Breadcrumb + Actions Toolbar on same row */
       <div className="no-print sticky top-0 z-30 shrink-0 bg-[var(--ui-surface)]">
-        {/* Multi-Document Tab Bar above Breadcrumb */}
-        {!templateMode && (
-          <DocumentTabBar
-            tabs={resolvedTabs}
-            activeDocumentId={doc.id}
-            dirtyDocumentIds={resolvedDirtyTabIds}
-            onSelectTab={(documentId) => {
-              if (onSelectTab) onSelectTab(documentId);
-              else onNavigate?.({ type: 'document', documentId });
-            }}
-            onCloseTab={(documentId) => onCloseTab?.(documentId)}
-          />
-        )}
-
         {/* Breadcrumb on left + Save Status & Action Buttons Toolbar on right (same row) */}
         <div
           data-doc-breadcrumb-row
@@ -1557,6 +1498,94 @@ function getTextareaSelectionCoords(
             </div>
           </div>
         </div>
+
+        {/* 3 Document Section Tabs: Nội dung | Công việc | Tài liệu đính kèm */}
+        {!templateMode && !historyOpen && (
+          <div
+            role="tablist"
+            aria-label="Phân mục tài liệu"
+            data-doc-section-tabs
+            className="flex items-center gap-6 border-b border-[var(--ui-border)] bg-[var(--ui-surface)] px-3 sm:px-8"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSectionTab === 'content'}
+              data-doc-section-tab="content"
+              onClick={() => setActiveSectionTab('content')}
+              className={`relative py-2.5 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
+                activeSectionTab === 'content'
+                  ? 'text-[#1f59b6] font-semibold'
+                  : 'text-[var(--ui-text-secondary)] hover:text-[var(--ui-text)]'
+              }`}
+            >
+              <span>Nội dung</span>
+              {activeSectionTab === 'content' && (
+                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-[#1f59b6]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSectionTab === 'tasks'}
+              data-doc-section-tab="tasks"
+              onClick={() => setActiveSectionTab('tasks')}
+              className={`relative inline-flex items-center gap-1.5 py-2.5 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
+                activeSectionTab === 'tasks'
+                  ? 'text-[#1f59b6] font-semibold'
+                  : 'text-[var(--ui-text-secondary)] hover:text-[var(--ui-text)]'
+              }`}
+            >
+              <span>Công việc</span>
+              {docTasks.length > 0 && (
+                <span
+                  data-doc-tasks-count
+                  className={`inline-flex min-w-5 h-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold ${
+                    activeSectionTab === 'tasks'
+                      ? 'bg-[#1f59b6] text-white'
+                      : 'bg-gray-200 text-gray-700'
+                  }`}
+                >
+                  {docTasks.length}
+                </span>
+              )}
+              {activeSectionTab === 'tasks' && (
+                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-[#1f59b6]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeSectionTab === 'attachments'}
+              data-doc-section-tab="attachments"
+              onClick={() => setActiveSectionTab('attachments')}
+              className={`relative inline-flex items-center gap-1.5 py-2.5 text-xs sm:text-[13px] font-medium transition-colors cursor-pointer ${
+                activeSectionTab === 'attachments'
+                  ? 'text-[#1f59b6] font-semibold'
+                  : 'text-[var(--ui-text-secondary)] hover:text-[var(--ui-text)]'
+              }`}
+            >
+              <span>Tài liệu đính kèm</span>
+              {docAttachments.length > 0 && (
+                <span
+                  data-doc-attachments-count
+                  className={`inline-flex min-w-5 h-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold ${
+                    activeSectionTab === 'attachments'
+                      ? 'bg-[#1f59b6] text-white'
+                      : 'bg-gray-200 text-gray-700'
+                  }`}
+                >
+                  {docAttachments.length}
+                </span>
+              )}
+              {activeSectionTab === 'attachments' && (
+                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-[#1f59b6]" />
+              )}
+            </button>
+          </div>
+        )}
       </div>
       )}
 
@@ -1624,7 +1653,21 @@ function getTextareaSelectionCoords(
             />
           </>
         );
-      })() : <>
+      })() : activeSectionTab === 'tasks' ? (
+        <DocumentTasksTab
+          tasks={docTasks}
+          onCreateTask={() => setTaskModalState({ isOpen: true })}
+          onOpenTask={(task) => setTaskModalState({ isOpen: true, editingTask: task })}
+          onUpdateStatus={(taskId, nextStatus) => updateDocumentTask(doc.id, taskId, { status: nextStatus })}
+          onRefresh={() => onToast('Đã làm mới danh sách công việc', 'info')}
+        />
+      ) : activeSectionTab === 'attachments' ? (
+        <DocumentAttachmentsTab
+          blocks={doc.blocks}
+          tasks={docTasks}
+          onToast={onToast}
+        />
+      ) : <>
       {/* Editor Canvas */}
       {mindMap ? <>
         <h1 className="hidden text-2xl font-bold print:block">{doc.title}</h1>
@@ -1651,43 +1694,6 @@ function getTextareaSelectionCoords(
         {selectionRectangle && <div aria-hidden="true" data-block-selection-marquee
           className="pointer-events-none absolute z-30 border border-blue-500/70 bg-blue-500/10 print:hidden" style={selectionRectangle} />}
         <div className="mx-auto w-full min-w-0 space-y-4">
-          {/* Save Policy Notice when creating a Company Document */}
-          {isNewlyCreatedDocument && !dismissedNewDocBanner && !isTemplateMode && doc.space === 'company' && canEditDocument && (
-            <div
-              data-company-save-banner={saveSettings.companySaveMode}
-              className="no-print flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--ui-border)] bg-[var(--ui-subtle)]/50 px-3.5 py-2 text-xs text-[var(--ui-text-secondary)]"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <Info aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--ui-muted)]" />
-                <span className="leading-relaxed">
-                  {saveSettings.companySaveMode === 'manual'
-                    ? 'Tài liệu công ty đang bật Lưu thủ công — Nội dung mới chỉ được cập nhật sau khi bấm Lưu (Ctrl+S).'
-                    : 'Tài liệu công ty đang bật Tự động lưu — Nội dung sẽ được lưu tự động khi bạn nhập.'}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.({ type: 'settings' })}
-                  className="font-medium text-[#1f59b6] hover:underline cursor-pointer"
-                >
-                  Thiết lập cách lưu
-                </button>
-                <button
-                  type="button"
-                  aria-label="Ẩn thông báo cách lưu"
-                  onClick={() => {
-                    setDismissedNewDocBanner(true);
-                    onDismissNewDocumentNotice?.();
-                  }}
-                  className="rounded-md p-0.5 text-[var(--ui-muted)] hover:bg-[var(--ui-hover)] hover:text-[var(--ui-text)] cursor-pointer"
-                >
-                  <X aria-hidden="true" className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
-
           {/* Document Title matching screenshot */}
           <div>
             <textarea
@@ -1767,16 +1773,6 @@ function getTextareaSelectionCoords(
               }
             }}
             onMouseDown={handleContainerMouseDown}
-            onMouseUp={event => {
-              if (selectedBlockIds.length === 0 && event.button === 0 && event.target instanceof Node && event.currentTarget.contains(event.target)) {
-                showTextSelectionMenu(event.currentTarget);
-              }
-            }}
-            onKeyUp={event => {
-              if (selectedBlockIds.length === 0 && event.key !== 'Escape' && event.target instanceof Node && event.currentTarget.contains(event.target)) {
-                showTextSelectionMenu(event.currentTarget);
-              }
-            }}
             onCopy={(event) => handleContainerCopy(event)}
             onCut={handleContainerCut}
             onKeyDownCapture={(event) => {
@@ -1831,6 +1827,7 @@ function getTextareaSelectionCoords(
               triggerAutoSave(updatedDoc);
             }}
             onKeyDown={navigateEditorArrow}
+            onContextMenu={handleEditorContextMenu}
             className="space-y-2 relative min-h-[300px] print:min-h-0 pt-2 focus:outline-none"
           >
             {doc.blocks.map((block, idx) => (
@@ -1988,9 +1985,42 @@ function getTextareaSelectionCoords(
         onSaved={saved => onToast(`Đã lưu mẫu "${saved.title}"`)}
       />
 
+      {/* Create / Edit Task Dialog */}
+      <DocumentTaskModal
+        isOpen={taskModalState.isOpen}
+        documentId={doc.id}
+        sourcePath={taskSourcePath}
+        initialDraft={taskModalState.draft}
+        editingTask={taskModalState.editingTask}
+        onClose={() => setTaskModalState({ isOpen: false })}
+        onSave={(payload) => {
+          if (payload.id) {
+            updateDocumentTask(doc.id, payload.id, payload);
+            onToast('Đã cập nhật công việc');
+          } else {
+            createDocumentTask({
+              ...payload,
+              documentId: doc.id,
+            });
+            onToast('Đã tạo công việc');
+          }
+          setTaskModalState({ isOpen: false });
+        }}
+        onDelete={(taskId) => {
+          deleteDocumentTask(doc.id, taskId);
+          setTaskModalState({ isOpen: false });
+          onToast('Đã xóa công việc', 'info');
+        }}
+        onJumpToSource={(blockId) => {
+          setTaskModalState({ isOpen: false });
+          setActiveSectionTab('content');
+          if (blockId) setFocusedBlockId(blockId);
+        }}
+      />
+
       {/* Floating Text Selection Format Dialog matching user screenshot */}
       <EditTextDialog
-        isOpen={!historyOpen && editTextDialog.isOpen && (!isReadOnly || (canComment && !!editTextDialog.commentAnchor?.length))}
+        isOpen={!historyOpen && editTextDialog.isOpen && (!isReadOnly || !templateMode || (canComment && !!editTextDialog.commentAnchor?.length))}
         position={editTextDialog.position}
         selectedText={editTextDialog.selectedText}
         blockId={editTextDialog.blockId}
@@ -2003,6 +2033,30 @@ function getTextareaSelectionCoords(
         formatting={{ fontSize: editTextDialog.fontSize, ...doc.blocks.find(block => formatBlockIds.has(block.id))?.properties }}
         onFormat={patch => updateFormatBlocks(block => ({ ...block, properties: { ...block.properties, ...patch } }))}
         onCopyLink={handleCopyBlockLink}
+        onCopyText={
+          editTextDialog.isBlockSelection
+            ? undefined
+            : (text) => {
+                if (text.trim()) {
+                  void navigator.clipboard?.writeText(text.trim());
+                  onToast('Đã sao chép nội dung');
+                }
+              }
+        }
+        onCreateTask={
+          !templateMode
+            ? (text) => {
+                setTaskModalState({
+                  isOpen: true,
+                  draft: {
+                    title: text.trim(),
+                    sourceText: text.trim(),
+                    sourceBlockId: editTextDialog.blockId ?? undefined,
+                  },
+                });
+              }
+            : undefined
+        }
         onDuplicate={handleDuplicateBlockOrText}
         onMoveTo={!isReadOnly ? openMoveDialog : undefined}
         onDelete={handleDeleteSelection}

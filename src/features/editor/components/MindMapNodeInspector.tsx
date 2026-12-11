@@ -44,7 +44,7 @@ export function MindMapNodeInspector({ node, isRoot, connection, onAppearanceCha
   const [collapsed, setCollapsed] = useState(false);
   const [tab, setTab] = useState<Tab>('style');
   const text = node ? mindMapNodeText(node) : '';
-  const selectedName = text.trim().split('\n')[0] || 'Node chưa có nội dung';
+  const selectedName = text.trim().split('\n')[0] || node?.placeholder || 'Node chưa có nội dung';
   const appearance = { ...mindMapNodeDefaults(isRoot), ...node?.appearance };
   const lineStyle = connection?.connectionStyle ?? appearance.connectionStyle;
   const lineColor = connection?.connectionColor ?? appearance.connectionColor;
@@ -87,7 +87,7 @@ export function MindMapNodeInspector({ node, isRoot, connection, onAppearanceCha
                   primary connectionStyle={lineStyle} connectionColor={lineColor} />
               </div>
               <div className="mind-map-card" data-mind-map-node-preview data-map-root={isRoot || undefined}
-                style={mindMapCardStyle(node, isRoot)}><span className="mind-map-text">{text || 'Nhập nội dung…'}</span></div>
+                style={mindMapCardStyle(node, isRoot)}><span className="mind-map-text">{text || node.placeholder || 'Nhập nội dung…'}</span></div>
             </div>
           </div>
           {tab === 'style' ? <>
@@ -186,7 +186,7 @@ export function MindMapNodeInspector({ node, isRoot, connection, onAppearanceCha
             </section>
             <section className="mind-map-inspector-section">
               <label className="mind-map-inspector-text"><strong>Nội dung văn bản</strong>
-                <textarea value={text} rows={4} placeholder="Nhập nội dung…" onChange={event => onTextChange(event.target.value)} />
+                <textarea value={text} rows={4} placeholder={node.placeholder ?? 'Nhập nội dung…'} onChange={event => onTextChange(event.target.value)} />
               </label>
             </section>
           </>}

@@ -25,7 +25,6 @@ import { DocumentActionMenu } from '@/features/documents/components/DocumentActi
 import { FolderTree } from '@/features/folders/components/FolderTree';
 import { SpaceCreateMenu } from '@/features/workspace/components/SpaceCreateMenu';
 import { CollapsedSidebar } from './CollapsedSidebar';
-import { excelTemplatesView } from '@/app/router/routes';
 import { QuickActionMenu } from '@/features/workspace/components/QuickActionMenu';
 import { SidebarFooter } from './SidebarFooter';
 import { getFolderAncestors, getFolderPath } from '@/features/folders/utils/folders';
@@ -62,6 +61,8 @@ interface SidebarProps {
   onCreateMeetingNote?: () => void;
   onOpenTemplates?: () => void;
   onUseTemplate?: (templateId: string, space?: SpaceType) => void;
+  onCreateExcel?: (space: SpaceType, folderId?: string | null) => void;
+  onCreateMindMap?: (space: SpaceType, folderId?: string | null) => void;
   onSpaceChange?: (space: SpaceType) => void;
   onOpenChat: () => void;
   onCreateTaskList?: () => void;
@@ -99,6 +100,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onRoleChange,
   onOpenSpotlight,
   onUseTemplate,
+  onCreateExcel,
+  onCreateMindMap,
   onSpaceChange,
   onToggleFavorite,
   onSoftDeleteDocument,
@@ -200,7 +203,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     ? documents.find(doc => doc.id === viewState.documentId)?.space
     : viewState.type === 'folder' ? folders.find(folder => folder.id === viewState.folderId)?.space
     : viewState.type === 'unclassified' ? viewState.space
-    : viewState.type === 'space_root' || viewState.type === 'mind_maps' || viewState.type === 'excel_templates' ? viewState.space : undefined;
+    : viewState.type === 'space_root' ? viewState.space : undefined;
   useEffect(() => {
     if (navigatedSpace) {
       setSpaceTab(navigatedSpace);
@@ -208,7 +211,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   }, [locationKey, navigatedSpace]);
   const [shareDocument, setShareDocument] = useState<Document | null>(null);
-  const [favoriteExpanded, setFavoriteExpanded] = useState(true);
   const [showQuickActionMenu, setShowQuickActionMenu] = useState(false);
   const [showFolderTooltip, setShowFolderTooltip] = useState(false);
   const [showCreateTooltip, setShowCreateTooltip] = useState(false);
@@ -463,7 +465,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const activeDocs = documents.filter((d) => !d.isTrash);
   const trashDocs = documents.filter((d) => d.isTrash);
-  const favoriteDocs = activeDocs.filter((d) => d.isFavorite && d.space === 'personal');
 
 
   const isRootDoc = (doc: Document, space: SpaceType) =>
@@ -741,8 +742,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <QuickActionMenu
               positionClassName="right-3 top-full max-w-[calc(100%_-_24px)]"
               onClose={closeQuickActions}
-              onOpenMindMaps={() => onNavigate({ type: 'mind_maps', space: spaceTab })}
-              onOpenExcelTemplates={() => onNavigate(excelTemplatesView(spaceTab, viewState, documents))}
+              onCreateMindMap={() => {
+                if (spaceTab === 'personal') setPersonalExpanded(true);
+                else setCompanyExpanded(true);
+                const folderId = viewState.type === 'folder'
+                  ? folders.find(f => f.id === viewState.folderId && f.space === spaceTab)?.id ?? null
+                  : viewState.type === 'document'
+                    ? documents.find(d => d.id === viewState.documentId && d.space === spaceTab)?.folderId ?? null
+                    : null;
+                onCreateMindMap?.(spaceTab, folderId);
+              }}
+              onCreateExcel={() => {
+                if (spaceTab === 'personal') setPersonalExpanded(true);
+                else setCompanyExpanded(true);
+                const folderId = viewState.type === 'folder'
+                  ? folders.find(f => f.id === viewState.folderId && f.space === spaceTab)?.id ?? null
+                  : viewState.type === 'document'
+                    ? documents.find(d => d.id === viewState.documentId && d.space === spaceTab)?.folderId ?? null
+                    : null;
+                onCreateExcel?.(spaceTab, folderId);
+              }}
               onSelectTemplate={(templateId) => {
                 if (spaceTab === 'personal') setPersonalExpanded(true);
                 else setCompanyExpanded(true);
@@ -754,48 +773,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Smart Section: Yêu thích */}
         <div className="px-2 pt-2 space-y-1">
-          {/* Section: Yêu thích */}
-          <div className="space-y-0.5">
-            <div
-              className={`group flex items-center justify-between px-2.5 py-1.5 rounded-xl cursor-pointer text-[var(--ui-text)] ios-interactive transition-colors ${
-                viewState.type === 'favorite'
-                  ? 'bg-[var(--ui-selected)] text-[var(--ui-text)] font-semibold'
-                  : 'hover:bg-[var(--ui-selected)]'
-              }`}
-              onClick={() => { setFavoriteExpanded(true); onNavigate({ type: 'favorite' }); }}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <button type="button" aria-label="Thu gọn hoặc mở mục yêu thích" aria-expanded={favoriteExpanded}
-                  onClick={event => { event.stopPropagation(); setFavoriteExpanded(!favoriteExpanded); }} className="text-[var(--ui-tertiary)]">
-                  {favoriteExpanded ? (
-                    <ChevronDown className="w-3.5 h-3.5 stroke-[2]" />
-                  ) : (
-                    <ChevronRight className="w-3.5 h-3.5 stroke-[2]" />
-                  )}
-                </button>
-                <Star className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ui-text)] fill-[#1D1D1F] shrink-0" />
-                <span className="text-[13px] font-medium truncate">Yêu thích</span>
-              </div>
-              <div className="flex items-center gap-1 shrink-0">
-                {favoriteDocs.length > 0 && (
-                  <span className="text-[10px] text-[var(--ui-tertiary)] font-mono px-1.5 py-0.2 rounded bg-[var(--ui-border)]">
-                    {favoriteDocs.length}
-                  </span>
-                )}
-              </div>
+          <div
+            className={`group flex items-center justify-between px-2.5 py-1.5 rounded-xl cursor-pointer text-[var(--ui-text)] ios-interactive transition-colors ${
+              viewState.type === 'favorite'
+                ? 'bg-[var(--ui-selected)] text-[var(--ui-text)] font-semibold'
+                : 'hover:bg-[var(--ui-selected)]'
+            }`}
+            onClick={() => onNavigate({ type: 'favorite' })}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Star className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ui-text)] fill-[#1D1D1F] shrink-0" />
+              <span className="text-[13px] font-medium truncate">Yêu thích</span>
             </div>
-
-            {/* List of favorite documents right below "Yêu thích" tab */}
-            {favoriteExpanded && (
-              <div role="region" aria-label="Danh sách yêu thích" tabIndex={0} className="max-h-[178px] overflow-y-auto overscroll-contain pl-6 space-y-0.5 border-l border-[var(--ui-border)] ml-3.5 my-0.5 [&>div[data-sidebar-document]]:h-[34px]">
-                {favoriteDocs.map((doc) => renderDocumentItem(doc, doc.folderId))}
-                {favoriteDocs.length === 0 && (
-                  <div className="text-[10px] text-[var(--ui-tertiary)] italic px-2 py-1">
-                    Chưa có mục yêu thích
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         </div>
 

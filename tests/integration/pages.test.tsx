@@ -4,8 +4,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AppPages, AppPagesProps } from '@/app/AppPages';
 import { CURRENT_USER, INITIAL_DOCUMENTS, INITIAL_FOLDERS } from '@/mocks/mockData';
-import { Document } from '@/types';
+import { Document, Folder } from '@/types';
 import { viewForLocation } from '@/app/router/routes';
+
+const testFolders: Folder[] = [
+  { id: 'fld_work', name: 'Công việc', space: 'personal', icon: '📁', createdAt: '', updatedAt: '' },
+];
 
 const note = (id: string, extra: Partial<Document>): Document => ({
   ...INITIAL_DOCUMENTS[0], id, title: id, author: CURRENT_USER, type: 'note',
@@ -21,10 +25,10 @@ const documents = [
 ];
 const noop = () => {};
 const workspace: Omit<AppPagesProps, 'view'> = {
-  documents, folders: INITIAL_FOLDERS,
+  documents, folders: testFolders,
   actions: { onOpenDocument: noop, onToggleFavorite: noop, onSoftDeleteDocument: noop },
   onNavigate: noop, onUseTemplate: noop,
-  editor: { folders: INITIAL_FOLDERS, onUpdateDocument: noop,
+  editor: { folders: testFolders, onUpdateDocument: noop,
     onSoftDeleteDocument: noop, onToggleFavorite: noop, onMoveDocumentRequest: noop, onToast: noop },
   trash: { onRestore: noop, onPermanentDelete: noop, onEmptyTrash: noop },
 };
@@ -122,28 +126,34 @@ test('document links open the specified editor; missing entities render a recove
   }
 });
 
-test('every default folder in personal and company spaces starts with three mock documents', () => {
+test('initial mock data contains only the two personal notes and company BBH Giao ban folder with briefing minutes', () => {
   assert.equal(new Set(INITIAL_DOCUMENTS.map(doc => doc.id)).size, INITIAL_DOCUMENTS.length);
-  for (const space of ['personal', 'company'] as const) {
-    const spaceFolders = INITIAL_FOLDERS.filter(folder => folder.space === space);
-    assert.equal(spaceFolders.length, space === 'personal' ? 3 : 5);
-    if (space === 'company') {
-      assert(spaceFolders.every(folder => !folder.parentId));
-      assert.deepEqual(spaceFolders.map(folder => folder.name), [
-        'Tài liệu chung', 'Phòng Sản xuất', 'Phòng Nhân sự', 'Phòng Kỹ thuật', 'Phòng Kinh doanh',
-      ]);
-    }
-    const spaceHtml = renderToStaticMarkup(<AppPages {...workspace} documents={INITIAL_DOCUMENTS} view={viewForLocation(space === 'personal' ? '/private' : '/company')} />);
-    for (const folder of spaceFolders) {
-      const folderDocs = INITIAL_DOCUMENTS.filter(doc => !doc.isTrash && doc.folderId === folder.id && doc.space === space);
-      assert.equal(folderDocs.length, 3, `Expected 3 active mock docs in ${folder.id}`);
-      assert.deepEqual(folderDocs.map(doc => doc.permission).sort(), space === 'personal'
-        ? ['owner', 'owner', 'owner'] : ['commenter', 'editor', 'viewer']);
-      const folderHtml = renderToStaticMarkup(<AppPages {...workspace} documents={INITIAL_DOCUMENTS} view={viewForLocation(`/folders/${folder.id}`)} />);
-      for (const doc of folderDocs) {
-        assert(spaceHtml.includes(`data-folder-document="${doc.id}"`), `Expected ${doc.id} in ${space} root structure`);
-        assert(folderHtml.includes(`data-folder-document="${doc.id}"`), `Expected ${doc.id} in folder ${folder.id}`);
-      }
-    }
-  }
+  assert.equal(INITIAL_FOLDERS.length, 1);
+  assert.equal(INITIAL_FOLDERS[0].space, 'company');
+  assert.equal(INITIAL_FOLDERS[0].name, 'BBH Giao ban');
+  assert.equal(INITIAL_FOLDERS[0].id, 'fld_bbh_giao_ban');
+
+  const personalDocs = INITIAL_DOCUMENTS.filter(doc => doc.space === 'personal' && !doc.isTrash);
+  assert.deepEqual(
+    personalDocs.map(doc => doc.title),
+    ['Kế hoạch dự án AMIS NOTE', 'Biên bản cuộc họp'],
+  );
+  assert(personalDocs.every(doc => doc.folderId === null));
+
+  const companyDocs = INITIAL_DOCUMENTS.filter(doc => doc.space === 'company' && !doc.isTrash);
+  assert.deepEqual(companyDocs.map(doc => doc.title), ['Biên bản họp giao ban']);
+  assert.equal(companyDocs[0].folderId, 'fld_bbh_giao_ban');
+  assert.equal(companyDocs[0].permission, 'editor');
+
+  const companyHtml = renderToStaticMarkup(
+    <AppPages
+      {...workspace}
+      folders={INITIAL_FOLDERS}
+      documents={INITIAL_DOCUMENTS}
+      editor={{ ...workspace.editor, folders: INITIAL_FOLDERS }}
+      view={viewForLocation('/company')}
+    />,
+  );
+  assert(companyHtml.includes('BBH Giao ban'));
+  assert(companyHtml.includes(`data-folder-document="${companyDocs[0].id}"`));
 });

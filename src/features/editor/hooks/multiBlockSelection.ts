@@ -152,6 +152,7 @@ export function useMultiBlockSelection({
     const handleMouseDown = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest?.('[data-block-selection-actions]')) return;
+      if (event.button === 2 && containerRef.current?.contains(target)) return;
       const block = target?.closest?.('[data-block-id]');
       if (event.shiftKey && block && containerRef.current?.contains(block)) return;
       anchorIndexRef.current = null;
@@ -350,31 +351,44 @@ export function useMultiBlockSelection({
       const isMod = event.ctrlKey || event.metaKey;
       const lowerKey = event.key.toLowerCase();
 
-      // Ctrl+A / Cmd+A selects all blocks in multi-block notes/docs (with code/table cell selecting inner text first).
+      // Ctrl+A / Cmd+A: 1st press selects the current block/text, 2nd press selects all document blocks.
       if (isMod && !event.altKey && !event.shiftKey && (lowerKey === 'a' || event.code === 'KeyA')) {
         const targetEl = event.target as HTMLElement | null;
         const targetBlockId = targetEl?.closest?.('[data-block-id]')?.getAttribute('data-block-id');
         const targetBlock = targetBlockId ? currentBlocks.find((b) => b.id === targetBlockId) : undefined;
-        const isCellOrCode =
-          targetBlock?.type === 'code' || targetEl instanceof HTMLInputElement;
-        if (
-          isCellOrCode &&
-          (event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement)
-        ) {
-          const start = event.target.selectionStart ?? 0;
-          const end = event.target.selectionEnd ?? 0;
-          if (start !== 0 || end !== event.target.value.length) {
-            return false;
+        const textField =
+          event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement
+            ? event.target
+            : null;
+
+        if (textField && selectedIdsRef.current.length === 0) {
+          const start = textField.selectionStart ?? 0;
+          const end = textField.selectionEnd ?? 0;
+          if (textField.value.length > 0 && (start !== 0 || end !== textField.value.length)) {
+            event.preventDefault();
+            event.stopPropagation();
+            textField.setSelectionRange(0, textField.value.length);
+            return true;
           }
         }
 
-        if (currentBlocks.length > 1 || !(event.target instanceof HTMLTextAreaElement)) {
-          event.preventDefault();
-          event.stopPropagation();
-          selectAllBlocks();
-          return true;
+        if (selectedIdsRef.current.length === 0 && targetBlock && targetBlock.type !== 'mind_map' && currentBlocks.length > 1) {
+          const fieldEmpty = textField ? textField.value.length === 0 : true;
+          if (fieldEmpty) {
+            event.preventDefault();
+            event.stopPropagation();
+            anchorIndexRef.current = currentBlocks.findIndex((b) => b.id === targetBlock.id);
+            setRawSelectedIds([targetBlock.id]);
+            clearNativeTextSelection();
+            containerRef.current?.focus({ preventScroll: true });
+            return true;
+          }
         }
-        return false;
+
+        event.preventDefault();
+        event.stopPropagation();
+        selectAllBlocks();
+        return true;
       }
 
       if (selectedIdsRef.current.length === 0) return false;

@@ -159,7 +159,7 @@
   color: #1d4ed8;
 }
 .spreadsheet-workspace-grid .spreadsheet-grid [data-sheet-active] { outline: 2px solid #2563eb; outline-offset: -2px; }
-.spreadsheet-workspace-grid .spreadsheet-grid .cell-field:focus { outline-color: #2563eb; }
+.spreadsheet-workspace-grid .spreadsheet-grid .cell-field:focus { outline: none; }
 .spreadsheet-format[aria-pressed='true'] { background: #dbeafe; color: #1d4ed8; }
 .spreadsheet-gridlines-hidden .spreadsheet-grid td { border-color: transparent; }
 

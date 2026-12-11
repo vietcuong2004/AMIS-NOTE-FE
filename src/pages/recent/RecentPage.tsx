@@ -1,10 +1,20 @@
 import React from 'react';
 import { DocumentPageProps } from '@/features/library/types/pageTypes';
-import { DocumentListPage } from '@/features/library/components/DocumentListPage';
+import { WorkspaceDocumentListView } from '@/features/library/components/WorkspaceDocumentListView';
 
-export function RecentPage({ documents, actions }: DocumentPageProps) {
-  const recent = documents.filter(doc => !doc.isTrash)
-    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 3);
-  return <DocumentListPage title="Gần đây" description="Tài liệu được cập nhật gần nhất."
-    emptyMessage="Chưa có tài liệu gần đây." documents={recent} onOpenDocument={actions.onOpenDocument} />;
+export function RecentPage({ documents, folders, actions }: DocumentPageProps) {
+  const recent = documents
+    .filter((doc) => !doc.isTrash)
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+
+  return (
+    <WorkspaceDocumentListView
+      pageId="recent"
+      title="Gần đây"
+      documents={recent}
+      folders={folders}
+      actions={actions}
+      emptyMessage="Chưa có tài liệu gần đây."
+    />
+  );
 }

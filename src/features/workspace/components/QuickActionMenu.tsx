@@ -4,8 +4,8 @@ import { Calendar, FileSpreadsheet, FileText, Network, Users, X } from 'lucide-r
 interface QuickActionMenuProps {
   positionClassName: string;
   onClose: () => void;
-  onOpenMindMaps: () => void;
-  onOpenExcelTemplates: () => void;
+  onCreateMindMap: () => void;
+  onCreateExcel: () => void;
   onSelectTemplate: (templateId: string) => void;
 }
 
@@ -19,8 +19,8 @@ const QUICK_TEMPLATES = [
 export const QuickActionMenu: React.FC<QuickActionMenuProps> = ({
   positionClassName,
   onClose,
-  onOpenMindMaps,
-  onOpenExcelTemplates,
+  onCreateMindMap,
+  onCreateExcel,
   onSelectTemplate,
 }) => {
   return (
@@ -58,11 +58,11 @@ export const QuickActionMenu: React.FC<QuickActionMenuProps> = ({
           <span className="truncate">{label}</span>
         </button>
       ))}
-      <button type="button" onClick={() => { onOpenExcelTemplates(); onClose(); }}
+      <button type="button" onClick={() => { onCreateExcel(); onClose(); }}
         className="mx-1.5 flex w-[calc(100%_-_12px)] items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-[var(--ui-text)] hover:bg-[var(--ui-hover)]">
         <FileSpreadsheet aria-hidden="true" className="h-4 w-4 shrink-0 text-green-700" />Tạo mẫu Excel
       </button>
-      <button type="button" onClick={() => { onOpenMindMaps(); onClose(); }}
+      <button type="button" onClick={() => { onCreateMindMap(); onClose(); }}
         className="mx-1.5 flex w-[calc(100%_-_12px)] items-center gap-2.5 rounded-lg bg-blue-500/10 px-2.5 py-2 text-sm font-semibold text-[var(--ui-accent)] hover:bg-blue-500/20">
         <Network aria-hidden="true" className="h-4 w-4 shrink-0" />Sơ đồ tư duy
       </button>

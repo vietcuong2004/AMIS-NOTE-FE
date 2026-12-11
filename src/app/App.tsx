@@ -11,6 +11,7 @@ import {
   Document,
   Block,
   Folder,
+  MindMapNode,
   QuickNote,
   SpaceType,
   UserRole,
@@ -47,6 +48,7 @@ import { NewChatModal } from '@/features/chat/components/NewChatModal';
 import { SpotlightSearchModal } from '@/features/search/components/SpotlightSearchModal';
 import { ImportDocumentModal } from '@/features/import/components/ImportDocumentModal';
 import { QuickNoteModal } from '@/features/quick-notes/components/QuickNoteModal';
+import { DocumentTabBar } from '@/features/documents/components/DocumentTabBar';
 import { getQuickNoteDisplayTitle } from '@/features/quick-notes/utils/quickNotes';
 import { useOnboardingTour } from '@/features/onboarding/useOnboardingTour';
 import { AppPages } from './AppPages';
@@ -68,13 +70,13 @@ export default function App() {
   const [currentRole, setCurrentRole] = useState<UserRole>('owner');
   const [activeSpace, setActiveSpace] = useState<SpaceType>(() => {
     if (viewState.type === 'company' || viewState.type === 'shared' || viewState.type === 'meeting_notes') return 'company';
-    if (viewState.type === 'space_root' || viewState.type === 'mind_maps' || viewState.type === 'excel_templates') return viewState.space;
+    if (viewState.type === 'space_root') return viewState.space;
     if (viewState.type === 'folder') return folders.find(f => f.id === viewState.folderId)?.space ?? 'personal';
     if (viewState.type === 'document') return documents.find(d => d.id === viewState.documentId)?.space ?? 'personal';
     return 'personal';
   });
   useEffect(() => {
-    if (viewState.type === 'space_root' || viewState.type === 'mind_maps' || viewState.type === 'excel_templates') setActiveSpace(viewState.space);
+    if (viewState.type === 'space_root') setActiveSpace(viewState.space);
     else if (viewState.type === 'unclassified' && viewState.space) setActiveSpace(viewState.space);
     else if (viewState.type === 'folder') {
       const space = folders.find(f => f.id === viewState.folderId)?.space;
@@ -111,7 +113,6 @@ export default function App() {
   const [folderToDelete, setFolderToDelete] = useState<Folder | null>(null);
   const [newFolderId, setNewFolderId] = useState<string | null>(null);
   const [newDocumentId, setNewDocumentId] = useState<string | null>(null);
-  const [recentCompanyDocId, setRecentCompanyDocId] = useState<string | null>(null);
   const [initialEditDocId, setInitialEditDocId] = useState<string | null>(null);
   const [dirtyDocumentIds, setDirtyDocumentIds] = useState<string[]>([]);
   const [pendingLeaveAction, setPendingLeaveAction] = useState<
@@ -385,7 +386,6 @@ export default function App() {
     setDocuments(newDocs);
     if (newDoc.space === 'company') {
       const saveSettings = getSaveSettings();
-      setRecentCompanyDocId(newDocId);
       if (saveSettings.companySaveMode === 'manual') {
         setInitialEditDocId(newDocId);
       }
@@ -408,7 +408,6 @@ export default function App() {
     setCurrentRole('owner');
     if (imported.space === 'company') {
       const saveSettings = getSaveSettings();
-      setRecentCompanyDocId(imported.id);
       if (saveSettings.companySaveMode === 'manual') {
         setInitialEditDocId(imported.id);
       }
@@ -457,13 +456,92 @@ export default function App() {
     setNewDocumentId(newDocId);
     if (space === 'company') {
       const saveSettings = getSaveSettings();
-      setRecentCompanyDocId(newDocId);
       if (saveSettings.companySaveMode === 'manual') {
         setInitialEditDocId(newDocId);
       }
     }
     rawNavigate({ type: 'document', documentId: newDocId });
     addToast('Đã tạo ghi chú mới');
+  };
+
+  const createQuickSpecialDocument = (kind: 'excel' | 'mind_map', space: SpaceType, folderId?: string | null) => {
+    const newDocId = `doc_${crypto.randomUUID()}`;
+    const targetFolderId = folderId
+      ? folders.find(folder => folder.id === folderId && folder.space === space)?.id ?? null
+      : null;
+    const now = new Date().toISOString();
+    const blocks: Block[] = kind === 'excel'
+      ? [{
+          id: `blk_${crypto.randomUUID()}`,
+          type: 'spreadsheet',
+          content: '',
+          properties: {
+            spreadsheet: {
+              headers: Array.from({ length: 6 }, () => ''),
+              rows: Array.from({ length: 8 }, () => Array.from({ length: 6 }, () => '')),
+            },
+            spreadsheetName: 'Bảng 1',
+            spreadsheetTabs: [],
+          },
+        }]
+      : [{
+          id: `blk_${crypto.randomUUID()}`,
+          type: 'mind_map',
+          content: '',
+          properties: {
+            mindMap: {
+              id: 'root',
+              label: '',
+              placeholder: 'Chủ đề chính',
+              children: [
+                { id: 'branch-1', label: '', placeholder: 'Nhánh 1', children: [] },
+                { id: 'branch-2', label: '', placeholder: 'Nhánh 2', children: [] },
+                { id: 'branch-3', label: '', placeholder: 'Nhánh 3', children: [] },
+              ],
+            } satisfies MindMapNode,
+          },
+        }];
+
+    const newDoc: Document = {
+      id: newDocId,
+      title: kind === 'excel' ? 'Bảng tính mới' : 'Sơ đồ tư duy mới',
+      icon: kind === 'excel' ? '📊' : '📄',
+      space,
+      folderId: targetFolderId,
+      type: kind === 'excel' ? 'plan' : 'meeting',
+      tags: [kind === 'excel' ? 'Excel' : 'Sơ đồ tư duy'],
+      permission: 'owner',
+      isPrivate: space === 'personal',
+      author: {
+        id: CURRENT_USER.id,
+        name: CURRENT_USER.name,
+        avatar: CURRENT_USER.avatar,
+        email: CURRENT_USER.email,
+        department: CURRENT_USER.department,
+      },
+      isFavorite: false,
+      isTrash: false,
+      createdAt: now,
+      updatedAt: now,
+      blocks,
+    };
+
+    const newDocs = upsertDocument(newDoc);
+    if (!getStoredDocuments().some(doc => doc.id === newDocId)) {
+      addToast('Không lưu được tài liệu. Bộ nhớ trình duyệt có thể đã đầy.', 'error');
+      return;
+    }
+    initializeDocumentHistory(newDoc);
+    setDocuments(newDocs);
+    if (space === 'company') {
+      const saveSettings = getSaveSettings();
+      if (saveSettings.companySaveMode === 'manual') {
+        setInitialEditDocId(newDocId);
+      }
+    }
+    rawNavigate({ type: 'document', documentId: newDocId });
+    setCurrentRole('owner');
+    addToast(`Đã tạo "${newDoc.title}"`);
   };
 
   // Quick Action: Tạo danh sách công việc
@@ -474,7 +552,7 @@ export default function App() {
       title: 'Danh sách công việc',
       icon: '📄',
       space: 'personal',
-      folderId: 'fld_work',
+      folderId: folders.some(folder => folder.id === 'fld_work' && folder.space === 'personal') ? 'fld_work' : null,
       type: 'plan',
       tags: ['Công việc', 'Checklist'],
       permission: 'owner',
@@ -772,6 +850,8 @@ export default function App() {
             onCreateMeetingNote={() => handleCreateFromTemplate('tpl_meeting_minutes', activeSpace)}
             onOpenTemplates={() => navigate({ type: 'templates' })}
             onUseTemplate={handleCreateFromTemplate}
+            onCreateExcel={(space, folderId) => createQuickSpecialDocument('excel', space, folderId)}
+            onCreateMindMap={(space, folderId) => createQuickSpecialDocument('mind_map', space, folderId)}
             onSpaceChange={setActiveSpace}
             onOpenChat={() => setChatModalOpen(true)}
             onCreateTaskList={handleCreateTaskList}
@@ -789,8 +869,18 @@ export default function App() {
         </div>
 
       {/* Main View Port */}
-      <main className="flex-1 min-w-0 flex flex-col h-full overflow-hidden print:h-auto print:overflow-visible bg-[var(--ui-surface)]">
-        <AppPages view={viewState} activeSpace={activeSpace} onSpaceChange={setActiveSpace} documents={documents} folders={folders}
+      <div className="flex-1 min-w-0 flex flex-col h-full overflow-hidden print:h-auto print:overflow-visible bg-[var(--ui-surface)]">
+        {!isFullscreen && viewState.type !== 'template_editor' && openTabs.length > 0 && (
+          <DocumentTabBar
+            tabs={openTabs}
+            activeDocumentId={activeDocId ?? ''}
+            dirtyDocumentIds={dirtyDocumentIds}
+            onSelectTab={handleSelectTab}
+            onCloseTab={handleCloseTab}
+          />
+        )}
+        <main className="flex-1 min-w-0 flex flex-col overflow-hidden print:h-auto print:overflow-visible bg-[var(--ui-surface)]">
+          <AppPages view={viewState} activeSpace={activeSpace} onSpaceChange={setActiveSpace} documents={documents} folders={folders}
           onNavigate={navigate} onUseTemplate={handleCreateFromTemplate}
           actions={{
             onOpenDocument: documentId => navigate({ type: 'document', documentId }),
@@ -826,13 +916,12 @@ export default function App() {
             manualSaveRef,
             autoFocusTitle: viewState.type === 'document' && newDocumentId === viewState.documentId,
             onAutoFocusTitleHandled: () => setNewDocumentId(null),
-            isNewlyCreatedDocument: viewState.type === 'document' && recentCompanyDocId === viewState.documentId,
-            onDismissNewDocumentNotice: () => setRecentCompanyDocId(null),
             isFullscreen,
             onFullscreenChange: setIsDocumentFullscreen }}
           trash={{ onRestore: handleRestoreDocument, onPermanentDelete: handlePermanentDelete, onEmptyTrash: handleEmptyTrash }}
         />
-      </main>
+        </main>
+      </div>
       </div>
 
       {/* Global Modals */}

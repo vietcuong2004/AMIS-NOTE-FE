@@ -1,6 +1,7 @@
 import type { Document } from '@/types';
 
-export const MIND_MAP_DOCUMENTS_KEY = 'misa_mind_map_documents_v1';
+export const MIND_MAP_DOCUMENTS_KEY = 'misa_mind_map_documents_v3';
+const LEGACY_MIND_MAP_KEYS = ['misa_mind_map_documents_v1', 'misa_mind_map_documents_v2'];
 
 export function documentHasMindMap(document: Document) {
   return Array.isArray(document.blocks) && document.blocks.some(block => block?.type === 'mind_map' && block.properties?.mindMap);
@@ -9,6 +10,7 @@ export function documentHasMindMap(document: Document) {
 export function readSavedMindMapDocuments(): Document[] {
   try {
     if (typeof window === 'undefined') return [];
+    LEGACY_MIND_MAP_KEYS.forEach(key => window.localStorage.removeItem(key));
     const saved = JSON.parse(window.localStorage.getItem(MIND_MAP_DOCUMENTS_KEY) ?? '[]');
     return Array.isArray(saved) ? saved.filter(doc => typeof doc?.id === 'string' && documentHasMindMap(doc)) : [];
   } catch {
